@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#09090b">
+    <meta name="description" content="Tolerance Stack-up Analyzer - Statistical tolerance analysis for mechanical assemblies">
+    <title>Tolerance Stack-up Analyzer</title>
+    
+    <!-- Manifest for PWA -->
+    <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;Tolerance Stack-up Analyzer&quot;,&quot;short_name&quot;:&quot;TSA&quot;,&quot;start_url&quot;:&quot;/&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#09090b&quot;,&quot;theme_color&quot;:&quot;#f59e0b&quot;,&quot;description&quot;:&quot;Statistical tolerance analysis tool&quot;}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%23f59e0b' width='180' height='180'/><text x='50%' y='50%' font-size='90' font-weight='bold' fill='%23000' text-anchor='middle' dy='.3em' font-family='monospace'>±</text></svg>">
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        * {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        
+        body {
+            background-color: #09090b;
+        }
+        
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #52525b;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #71717a;
+        }
+        
+        /* Terminal header dots */
+        .terminal-dots {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.75rem 1rem;
+            background: #18181b;
+        }
+        
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .dot-red { background-color: #ef4444; }
+        .dot-yellow { background-color: #eab308; }
+        .dot-green { background-color: #22c55e; }
+        
+        /* Smooth transitions */
+        * {
+            transition-property: background-color, border-color, color, box-shadow;
+            transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+            transition-duration: 300ms;
+        }
+        
+        .no-transition {
+            transition: none !important;
+        }
+        
+        /* Chart container */
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+        
+        .drag-handle {
+            cursor: grab;
+        }
+        
+        .drag-handle:active {
+            cursor: grabbing;
+        }
+        
+        .dimension-item {
+            transition: all 0.2s ease;
+        }
+        
+        .dimension-item.dragging {
+            opacity: 0.5;
+            transform: scale(0.95);
+        }
+        
+        .dimension-item.drag-over {
+            border-color: #f59e0b;
+            border-width: 2px;
+        }
+    </style>
+</head>
+<body class="font-sans text-sm text-zinc-300 bg-zinc-950">
+    <!-- Header -->
+    <header class="sticky top-0 z-50 border-b border-zinc-700 bg-zinc-900/95 backdrop-blur-sm">
+        <div class="terminal-dots">
+            <div class="dot dot-red"></div>
+            <div class="dot dot-yellow"></div>
+            <div class="dot dot-green"></div>
+        </div>
+        <div class="max-w-7xl mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="font-mono font-bold text-2xl text-amber-500">±</div>
+                    <h1 class="font-mono font-bold text-xl text-amber-500">Tolerance Stack-up Analyzer</h1>
+                </div>
+                <button onclick="toggleMenu()" class="lg:hidden text-zinc-300 hover:text-amber-500">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Tab Navigation -->
+        <div class="flex gap-2 mb-8 overflow-x-auto pb-2 scrollbar-hide">
+            <button onclick="switchTab('builder')" class="tab-btn active px-4 py-2 rounded-lg font-mono font-bold text-sm whitespace-nowrap bg-amber-500 text-zinc-900 hover:bg-amber-400">Builder</button>
+            <button onclick="switchTab('analysis')" class="tab-btn px-4 py-2 rounded-lg font-mono font-bold text-sm whitespace-nowrap bg-zinc-800 text-zinc-300 hover:bg-zinc-700 border border-zinc-700">Analysis</button>
+            <button onclick="switchTab('monte')" class="tab-btn px-4 py-2 rounded-lg font-mono font-bold text-sm whitespace-nowrap bg-zinc-800 text-zinc-300 hover:bg-zinc-700 border border-zinc-700">Monte Carlo</button>
+            <button onclick="switchTab('sensitivity')" class="tab-btn px-4 py-2 rounded-lg font-mono font-bold text-sm whitespace-nowrap bg-zinc-800 text-zinc-300 hover:bg-zinc-700 border border-zinc-700">Sensitivity</button>
+            <button onclick="switchTab('report')" class="tab-btn px-4 py-2 rounded-lg font-mono font-bold text-sm whitespace-nowrap bg-zinc-800 text-zinc-300 hover:bg-zinc-700 border border-zinc-700">Report</button>
+        </div>
+        
+        <!-- Builder Tab -->
+        <div id="builder-tab" class="tab-content">
+            <div class="grid lg:grid-cols-3 gap-8">
+                <!-- Dimension Chain Builder -->
+                <div class="lg:col-span-2">
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="font-mono font-bold text-lg text-amber-500">Dimension Chain</h2>
+                            <button onclick="addDimension()" class="bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg transition-all duration-300">
+                                + Add Dimension
+                            </button>
+                        </div>
+                        
+                        <div id="dimensions-list" class="space-y-4">
+                            <!-- Dimensions added here -->
+                        </div>
+                        
+                        <div id="empty-state" class="text-center py-8 text-zinc-400">
+                            <p class="mb-4">No dimensions yet. Click "Add Dimension" to start.</p>
+                            <button onclick="loadPreset('shaft')" class="text-amber-500 hover:text-amber-400 font-mono text-sm underline">Load Example</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Visual Diagram -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300 mt-6">
+                        <h3 class="font-mono font-bold text-lg text-amber-500 mb-6">Assembly Diagram</h3>
+                        <canvas id="diagram-canvas" width="800" height="300" class="w-full border border-zinc-800 rounded-lg bg-zinc-800"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Quick Stats & Presets -->
+                <div class="space-y-6">
+                    <!-- Quick Stats -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                        <h3 class="font-mono font-bold text-lg text-amber-500 mb-4">Quick Stats</h3>
+                        <div class="space-y-3">
+                            <div class="bg-zinc-800 rounded-lg p-3">
+                                <p class="text-zinc-400 text-xs font-mono mb-1">DIMENSIONS</p>
+                                <p class="font-mono font-bold text-amber-500 text-lg" id="stat-count">0</p>
+                            </div>
+                            <div class="bg-zinc-800 rounded-lg p-3">
+                                <p class="text-zinc-400 text-xs font-mono mb-1">TOTAL TOLERANCE</p>
+                                <p class="font-mono font-bold text-amber-500 text-lg" id="stat-tolerance">±0.00</p>
+                            </div>
+                            <div class="bg-zinc-800 rounded-lg p-3">
+                                <p class="text-zinc-400 text-xs font-mono mb-1">WORST-CASE RANGE</p>
+                                <p class="font-mono font-bold text-amber-500 text-lg" id="stat-range">0.00</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Presets -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                        <h3 class="font-mono font-bold text-lg text-amber-500 mb-4">Load Presets</h3>
+                        <div class="space-y-2">
+                            <button onclick="loadPreset('shaft')" class="w-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-mono px-4 py-2.5 rounded-lg transition-all duration-300">
+                                Shaft-in-Hole Fit
+                            </button>
+                            <button onclick="loadPreset('bearing')" class="w-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-mono px-4 py-2.5 rounded-lg transition-all duration-300">
+                                Bearing Stack
+                            </button>
+                            <button onclick="loadPreset('gear')" class="w-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-mono px-4 py-2.5 rounded-lg transition-all duration-300">
+                                Gear Mesh Clearance
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Analysis Tab -->
+        <div id="analysis-tab" class="tab-content hidden">
+            <div class="grid lg:grid-cols-2 gap-8">
+                <!-- Worst-Case Analysis -->
+                <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                    <h2 class="font-mono font-bold text-lg text-amber-500 mb-6">Worst-Case Analysis</h2>
+                    <div class="space-y-4">
+                        <div class="bg-zinc-800 rounded-lg p-4">
+                            <p class="text-zinc-400 text-xs font-mono mb-1">NOMINAL CLOSING</p>
+                            <p class="font-mono font-bold text-amber-500 text-2xl" id="wc-nominal">0.00</p>
+                        </div>
+                        <div class="bg-zinc-800 rounded-lg p-4">
+                            <p class="text-zinc-400 text-xs font-mono mb-1">MAXIMUM</p>
+                            <p class="font-mono font-bold text-amber-500 text-2xl" id="wc-max">+0.00</p>
+                        </div>
+                        <div class="bg-zinc-800 rounded-lg p-4">
+                            <p class="text-zinc-400 text-xs font-mono mb-1">MINIMUM</p>
+                            <p class="font-mono font-bold text-amber-500 text-2xl" id="wc-min">-0.00</p>
+                        </div>
+                        <div class="bg-zinc-800 rounded-lg p-4">
+                            <p class="text-zinc-400 text-xs font-mono mb-1">TOTAL TOLERANCE</p>
+                            <p class="font-mono font-bold text-amber-500 text-2xl" id="wc-total">±0.00</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Statistical Analysis -->
+                <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                    <h2 class="font-mono font-bold text-lg text-amber-500 mb-6">Statistical Analysis (RSS)</h2>
+                    <div class="space-y-3 mb-4">
+                        <div class="bg-zinc-800 rounded-lg p-4">
+                            <p class="text-zinc-400 text-xs font-mono mb-1">STD DEV (σ)</p>
+                            <p class="font-mono font-bold text-amber-500 text-lg" id="stat-sigma">0.00</p>
+                        </div>
+                        <div class="bg-zinc-800 rounded-lg p-4">
+                            <p class="text-zinc-400 text-xs font-mono mb-1">3σ RANGE</p>
+                            <p class="font-mono font-bold text-amber-500 text-lg" id="stat-3sigma">±0.00</p>
+                        </div>
+                        <div class="bg-zinc-800 rounded-lg p-4">
+                            <p class="text-zinc-400 text-xs font-mono mb-1">4σ RANGE</p>
+                            <p class="font-mono font-bold text-amber-500 text-lg" id="stat-4sigma">±0.00</p>
+                        </div>
+                        <div class="bg-zinc-800 rounded-lg p-4">
+                            <p class="text-zinc-400 text-xs font-mono mb-1">6σ RANGE</p>
+                            <p class="font-mono font-bold text-amber-500 text-lg" id="stat-6sigma">±0.00</p>
+                        </div>
+                    </div>
+                    <div class="bg-zinc-800 rounded-lg p-4 mt-4">
+                        <p class="text-zinc-400 text-xs font-mono mb-1">CPK</p>
+                        <p class="font-mono font-bold text-amber-500 text-lg" id="stat-cpk">0.00</p>
+                        <p class="text-zinc-400 text-xs mt-2 font-mono" id="cpk-status">Set spec limits to calculate Cpk</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Comparison Table -->
+            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300 mt-8">
+                <h2 class="font-mono font-bold text-lg text-amber-500 mb-6">Dimension Breakdown</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs font-mono">
+                        <thead class="border-b border-zinc-700">
+                            <tr>
+                                <th class="text-left py-3 px-4 text-amber-500 font-bold">Dimension</th>
+                                <th class="text-right py-3 px-4 text-amber-500 font-bold">Nominal</th>
+                                <th class="text-right py-3 px-4 text-amber-500 font-bold">Tolerance</th>
+                                <th class="text-right py-3 px-4 text-amber-500 font-bold">Direction</th>
+                                <th class="text-right py-3 px-4 text-amber-500 font-bold">Distribution</th>
+                                <th class="text-right py-3 px-4 text-amber-500 font-bold">% Contribution</th>
+                            </tr>
+                        </thead>
+                        <tbody id="breakdown-table">
+                            <!-- Rows added dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Spec Limits -->
+            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300 mt-8">
+                <h2 class="font-mono font-bold text-lg text-amber-500 mb-6">Specification Limits (Optional)</h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-zinc-400 text-xs font-mono mb-2">Upper Spec Limit (USL)</label>
+                        <input type="number" id="usl-input" step="0.001" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none" placeholder="Leave blank to skip">
+                    </div>
+                    <div>
+                        <label class="block text-zinc-400 text-xs font-mono mb-2">Lower Spec Limit (LSL)</label>
+                        <input type="number" id="lsl-input" step="0.001" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none" placeholder="Leave blank to skip">
+                    </div>
+                </div>
+                <button onclick="updateCpk()" class="mt-4 bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg transition-all duration-300">
+                    Calculate Cpk
+                </button>
+            </div>
+        </div>
+        
+        <!-- Monte Carlo Tab -->
+        <div id="monte-tab" class="tab-content hidden">
+            <div class="grid lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2">
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-lg text-amber-500 mb-6">Simulation Results</h2>
+                        <canvas id="monte-histogram" width="800" height="400" class="w-full border border-zinc-800 rounded-lg bg-zinc-800"></canvas>
+                    </div>
+                </div>
+                <div class="space-y-6">
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                        <h3 class="font-mono font-bold text-lg text-amber-500 mb-4">Simulation Control</h3>
+                        <div class="mb-4">
+                            <label class="block text-zinc-400 text-xs font-mono mb-2">Number of Iterations</label>
+                            <input type="number" id="monte-iterations" value="10000" min="100" max="100000" step="100" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <button onclick="runMonteCarlo()" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg transition-all duration-300">
+                            Run Simulation
+                        </button>
+                    </div>
+                    
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                        <h3 class="font-mono font-bold text-lg text-amber-500 mb-4">Statistics</h3>
+                        <div class="space-y-3">
+                            <div class="bg-zinc-800 rounded-lg p-3">
+                                <p class="text-zinc-400 text-xs font-mono mb-1">MEAN</p>
+                                <p class="font-mono font-bold text-amber-500" id="mc-mean">-</p>
+                            </div>
+                            <div class="bg-zinc-800 rounded-lg p-3">
+                                <p class="text-zinc-400 text-xs font-mono mb-1">STD DEV</p>
+                                <p class="font-mono font-bold text-amber-500" id="mc-stddev">-</p>
+                            </div>
+                            <div class="bg-zinc-800 rounded-lg p-3">
+                                <p class="text-zinc-400 text-xs font-mono mb-1">MINIMUM</p>
+                                <p class="font-mono font-bold text-amber-500" id="mc-min">-</p>
+                            </div>
+                            <div class="bg-zinc-800 rounded-lg p-3">
+                                <p class="text-zinc-400 text-xs font-mono mb-1">MAXIMUM</p>
+                                <p class="font-mono font-bold text-amber-500" id="mc-max">-</p>
+                            </div>
+                            <div class="bg-zinc-800 rounded-lg p-3">
+                                <p class="text-zinc-400 text-xs font-mono mb-1">CP</p>
+                                <p class="font-mono font-bold text-amber-500" id="mc-cp">-</p>
+                            </div>
+                            <div class="bg-zinc-800 rounded-lg p-3">
+                                <p class="text-zinc-400 text-xs font-mono mb-1">CPK</p>
+                                <p class="font-mono font-bold text-amber-500" id="mc-cpk">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Sensitivity Tab -->
+        <div id="sensitivity-tab" class="tab-content hidden">
+            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                <h2 class="font-mono font-bold text-lg text-amber-500 mb-6">Sensitivity Analysis</h2>
+                <canvas id="sensitivity-chart" width="800" height="400" class="w-full border border-zinc-800 rounded-lg bg-zinc-800"></canvas>
+            </div>
+            
+            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300 mt-8">
+                <h3 class="font-mono font-bold text-lg text-amber-500 mb-4">Top Contributors (Pareto 80/20)</h3>
+                <div class="space-y-2" id="pareto-list">
+                    <p class="text-zinc-400">Run analysis to see results</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Report Tab -->
+        <div id="report-tab" class="tab-content hidden">
+            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300 mb-8">
+                <h2 class="font-mono font-bold text-lg text-amber-500 mb-6">Export & Reports</h2>
+                <div class="flex flex-wrap gap-4">
+                    <button onclick="exportCSV()" class="bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg transition-all duration-300">
+                        Export CSV
+                    </button>
+                    <button onclick="exportJSON()" class="bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg transition-all duration-300">
+                        Export JSON
+                    </button>
+                    <button onclick="window.print()" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-mono font-bold px-4 py-2.5 rounded-lg transition-all duration-300">
+                        Print
+                    </button>
+                </div>
+            </div>
+            
+            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-6 hover:border-amber-500/50 transition-all duration-300">
+                <h2 class="font-mono font-bold text-lg text-amber-500 mb-6">Summary Report</h2>
+                <div id="report-content" class="space-y-6 text-zinc-300">
+                    <p class="text-zinc-400">Add dimensions to generate a report.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <!-- Service Worker -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('activate', e => self.clients.claim());
+self.addEventListener('fetch', e => {
+    if (e.request.method === 'GET') {
+        e.respondWith(fetch(e.request).catch(() => new Response('offline')));
+    }
+});
+            `;
+            const blob = new Blob([swCode], { type: 'application/javascript' });
+            const url = URL.createObjectURL(blob);
+            navigator.serviceWorker.register(url).catch(console.log);
+        }
+    </script>
+    
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+        
+        // Application State
+        const state = {
+            dimensions: [],
+            monteCarloResults: null,
+            usl: null,
+            lsl: null
+        };
+        
+        // Presets
+        const presets = {
+            shaft: {
+                name: 'Shaft-in-Hole Fit',
+                dimensions: [
+                    { name: 'Hole Diameter', nominal: 25.0, tolerance: 0.1, direction: 'positive', distribution: 'normal' },
+                    { name: 'Shaft Diameter', nominal: -24.8, tolerance: 0.08, direction: 'negative', distribution: 'normal' },
+                    { name: 'Position Tolerance', nominal: 0, tolerance: 0.05, direction: 'negative', distribution: 'uniform' }
+                ]
+            },
+            bearing: {
+                name: 'Bearing Stack',
+                dimensions: [
+                    { name: 'Bore Depth', nominal: 100.0, tolerance: 0.15, direction: 'positive', distribution: 'normal' },
+                    { name: 'Bearing Height', nominal: -40.0, tolerance: 0.08, direction: 'negative', distribution: 'normal' },
+                    { name: 'Spacer Height', nominal: -60.0, tolerance: 0.12, direction: 'negative', distribution: 'normal' },
+                    { name: 'Shoulder Height', nominal: -0.5, tolerance: 0.05, direction: 'negative', distribution: 'uniform' }
+                ]
+            },
+            gear: {
+                name: 'Gear Mesh Clearance',
+                dimensions: [
+                    { name: 'Gear 1 Center', nominal: 50.0, tolerance: 0.1, direction: 'positive', distribution: 'normal' },
+                    { name: 'Gear 2 Center', nominal: -50.0, tolerance: 0.1, direction: 'negative', distribution: 'normal' },
+                    { name: 'Gear 1 Radius', nominal: -12.5, tolerance: 0.05, direction: 'negative', distribution: 'normal' },
+                    { name: 'Gear 2 Radius', nominal: -12.5, tolerance: 0.05, direction: 'negative', distribution: 'normal' }
+                ]
+            }
+        };
+        
+        // UI Functions
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+            
+            // Show selected tab
+            document.getElementById(tabName + '-tab').classList.remove('hidden');
+            
+            // Update button styles
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-zinc-900');
+                btn.classList.add('bg-zinc-800', 'text-zinc-300', 'border', 'border-zinc-700');
+            });
+            
+            event.target.classList.add('bg-amber-500', 'text-zinc-900');
+            event.target.classList.remove('bg-zinc-800', 'text-zinc-300', 'border', 'border-zinc-700');
+            
+            // Redraw charts
+            setTimeout(() => {
+                if (tabName === 'builder') drawDiagram();
+                if (tabName === 'monte') redrawMonteHistogram();
+                if (tabName === 'sensitivity') drawSensitivityChart();
+            }, 100);
+        }
+        
+        function toggleMenu() {
+            const tabs = document.querySelector('.flex.gap-2');
+            tabs.classList.toggle('hidden');
+        }
+        
+        // Dimension Management
+        function addDimension() {
+            const dim = {
+                id: Date.now(),
+                name: 'Dimension ' + (state.dimensions.length + 1),
+                nominal: 0,
+                tolerance: 0,
+                direction: 'positive',
+                distribution: 'normal'
+            };
+            state.dimensions.push(dim);
+            render();
+        }
+        
+        function removeDimension(id) {
+            state.dimensions = state.dimensions.filter(d => d.id !== id);
+            render();
+        }
+        
+        function updateDimension(id, field, value) {
+            const dim = state.dimensions.find(d => d.id === id);
+            if (dim) {
+                if (field === 'nominal' || field === 'tolerance') {
+                    dim[field] = parseFloat(value) || 0;
+                } else {
+                    dim[field] = value;
+                }
+            }
+            render();
+        }
+        
+        function moveDimension(id, direction) {
+            const idx = state.dimensions.findIndex(d => d.id === id);
+            if (direction === 'up' && idx > 0) {
+                [state.dimensions[idx], state.dimensions[idx - 1]] = [state.dimensions[idx - 1], state.dimensions[idx]];
+            } else if (direction === 'down' && idx < state.dimensions.length - 1) {
+                [state.dimensions[idx], state.dimensions[idx + 1]] = [state.dimensions[idx + 1], state.dimensions[idx]];
+            }
+            render();
+        }
+        
+        function loadPreset(key) {
+            const preset = presets[key];
+            state.dimensions = preset.dimensions.map(d => ({
+                ...d,
+                id: Date.now() + Math.random()
+            }));
+            state.monteCarloResults = null;
+            render();
+            switchTab('builder');
+        }
+        
+        // Calculations
+        function calculateWorstCase() {
+            let nominal = 0;
+            let maxTolerance = 0;
+            let minTolerance = 0;
+            
+            state.dimensions.forEach(dim => {
+                nominal += dim.nominal;
+                if (dim.direction === 'positive') {
+                    maxTolerance += dim.tolerance;
+                    minTolerance -= dim.tolerance;
+                } else {
+                    maxTolerance -= dim.tolerance;
+                    minTolerance += dim.tolerance;
+                }
+            });
+            
+            return {
+                nominal: nominal,
+                max: nominal + maxTolerance,
+                min: nominal + minTolerance,
+                totalTolerance: maxTolerance - minTolerance
+            };
+        }
+        
+        function calculateStatistical() {
+            // Calculate RSS (Root Sum Square)
+            let sigma = 0;
+            
+            state.dimensions.forEach(dim => {
+                let dimSigma = 0;
+                if (dim.distribution === 'normal') {
+                    dimSigma = dim.tolerance / 3; // 3-sigma covers 99.7%
+                } else if (dim.distribution === 'uniform') {
+                    dimSigma = dim.tolerance / Math.sqrt(3); // uniform distribution
+                } else if (dim.distribution === 'triangular') {
+                    dimSigma = dim.tolerance / Math.sqrt(6); // triangular distribution
+                }
+                sigma += dimSigma * dimSigma;
+            });
+            
+            sigma = Math.sqrt(sigma);
+            
+            const wc = calculateWorstCase();
+            
+            return {
+                sigma: sigma,
+                range3Sigma: 3 * sigma,
+                range4Sigma: 4 * sigma,
+                range6Sigma: 6 * sigma,
+                nominal: wc.nominal
+            };
+        }
+        
+        function calculateCpk(mean, sigma, usl, lsl) {
+            if (!usl && !lsl) return null;
+            
+            if (usl && !lsl) {
+                return (usl - mean) / (3 * sigma);
+            } else if (lsl && !usl) {
+                return (mean - lsl) / (3 * sigma);
+            } else {
+                const cpupper = (usl - mean) / (3 * sigma);
+                const clower = (mean - lsl) / (3 * sigma);
+                return Math.min(cpupper, clower);
+            }
+        }
+        
+        // Random number generators
+        function normalRandom(mu, sigma) {
+            let u = 0, v = 0;
+            while(u === 0) u = Math.random();
+            while(v === 0) v = Math.random();
+            return mu + sigma * Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+        }
+        
+        function uniformRandom(min, max) {
+            return min + Math.random() * (max - min);
+        }
+        
+        function triangularRandom(min, max) {
+            const u = Math.random();
+            const mid = (min + max) / 2;
+            if (u < 0.5) {
+                return min + Math.sqrt(u * 0.5) * (max - min);
+            } else {
+                return max - Math.sqrt((1 - u) * 0.5) * (max - min);
+            }
+        }
+        
+        // Monte Carlo Simulation
+        function runMonteCarlo() {
+            if (state.dimensions.length === 0) {
+                alert('Add dimensions first');
+                return;
+            }
+            
+            const iterations = parseInt(document.getElementById('monte-iterations').value);
+            const results = [];
+            
+            for (let i = 0; i < iterations; i++) {
+                let sum = 0;
+                state.dimensions.forEach(dim => {
+                    let sample = 0;
+                    if (dim.distribution === 'normal') {
+                        sample = normalRandom(0, dim.tolerance / 3);
+                    } else if (dim.distribution === 'uniform') {
+                        sample = uniformRandom(-dim.tolerance / 2, dim.tolerance / 2);
+                    } else if (dim.distribution === 'triangular') {
+                        sample = triangularRandom(-dim.tolerance / 2, dim.tolerance / 2);
+                    }
+                    
+                    if (dim.direction === 'negative') {
+                        sample = -sample;
+                    }
+                    sum += dim.nominal + sample;
+                });
+                results.push(sum);
+            }
+            
+            results.sort((a, b) => a - b);
+            
+            const wc = calculateWorstCase();
+            const mean = results.reduce((a, b) => a + b) / results.length;
+            const variance = results.reduce((sq, n) => sq + Math.pow(n - mean, 2), 0) / results.length;
+            const stddev = Math.sqrt(variance);
+            
+            const usl = parseFloat(document.getElementById('usl-input').value);
+            const lsl = parseFloat(document.getElementById('lsl-input').value);
+            
+            let cp = null, cpk = null;
+            if (usl && lsl) {
+                cp = (usl - lsl) / (6 * stddev);
+                cpk = calculateCpk(mean, stddev, usl, lsl);
+            }
+            
+            state.monteCarloResults = {
+                results: results,
+                mean: mean,
+                stddev: stddev,
+                min: results[0],
+                max: results[results.length - 1],
+                cp: cp,
+                cpk: cpk,
+                iterations: iterations
+            };
+            
+            updateMonteCarloUI();
+            redrawMonteHistogram();
+        }
+        
+        function updateMonteCarloUI() {
+            const mc = state.monteCarloResults;
+            document.getElementById('mc-mean').textContent = mc.mean.toFixed(4);
+            document.getElementById('mc-stddev').textContent = mc.stddev.toFixed(4);
+            document.getElementById('mc-min').textContent = mc.min.toFixed(4);
+            document.getElementById('mc-max').textContent = mc.max.toFixed(4);
+            document.getElementById('mc-cp').textContent = mc.cp ? mc.cp.toFixed(4) : '-';
+            document.getElementById('mc-cpk').textContent = mc.cpk ? mc.cpk.toFixed(4) : '-';
+        }
+        
+        // Drawing Functions
+        function drawDiagram() {
+            const canvas = document.getElementById('diagram-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, width, height);
+            
+            if (state.dimensions.length === 0) {
+                ctx.fillStyle = '#52525b';
+                ctx.font = '14px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.fillText('No dimensions to display', width / 2, height / 2);
+                return;
+            }
+            
+            const blockWidth = Math.min(60, (width - 100) / state.dimensions.length);
+            const blockHeight = 80;
+            const startX = 30;
+            const startY = (height - blockHeight) / 2;
+            
+            let x = startX;
+            
+            state.dimensions.forEach((dim, idx) => {
+                const maxTol = Math.max(...state.dimensions.map(d => d.tolerance));
+                const intensity = dim.tolerance / maxTol;
+                const hue = 360 * (1 - intensity * 0.5); // Red to yellow
+                
+                ctx.fillStyle = `hsl(${hue}, 100%, 50%)`;
+                ctx.fillRect(x, startY, blockWidth, blockHeight);
+                
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x, startY, blockWidth, blockHeight);
+                
+                ctx.fillStyle = '#09090b';
+                ctx.font = '11px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(dim.name.substring(0, 8), x + blockWidth / 2, startY + 20);
+                ctx.fillText(dim.nominal.toFixed(2), x + blockWidth / 2, startY + 40);
+                ctx.fillText('±' + dim.tolerance.toFixed(3), x + blockWidth / 2, startY + 60);
+                
+                // Draw arrow
+                if (idx < state.dimensions.length - 1) {
+                    x += blockWidth + 10;
+                    ctx.strokeStyle = '#71717a';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(x - 5, height / 2);
+                    ctx.lineTo(x + 5, height / 2);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(x + 2, height / 2 - 3);
+                    ctx.lineTo(x + 5, height / 2);
+                    ctx.lineTo(x + 2, height / 2 + 3);
+                    ctx.stroke();
+                    x += 15;
+                } else {
+                    x += blockWidth + 20;
+                }
+            });
+            
+            // Draw closing dimension
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(x, startY - 20, 3, blockHeight + 40);
+            
+            const wc = calculateWorstCase();
+            ctx.fillStyle = '#f59e0b';
+            ctx.font = 'bold 12px JetBrains Mono';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Closing', x + 20, startY - 35);
+            ctx.fillText(wc.nominal.toFixed(2), x + 20, startY - 15);
+        }
+        
+        function drawSensitivityChart() {
+            const canvas = document.getElementById('sensitivity-chart');
+            if (!canvas || state.dimensions.length === 0) return;
+            
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, width, height);
+            
+            // Calculate contributions
+            const stat = calculateStatistical();
+            const contributions = state.dimensions.map(dim => {
+                let dimSigma = 0;
+                if (dim.distribution === 'normal') {
+                    dimSigma = dim.tolerance / 3;
+                } else if (dim.distribution === 'uniform') {
+                    dimSigma = dim.tolerance / Math.sqrt(3);
+                } else if (dim.distribution === 'triangular') {
+                    dimSigma = dim.tolerance / Math.sqrt(6);
+                }
+                return (dimSigma * dimSigma) / (stat.sigma * stat.sigma) * 100;
+            }).sort((a, b) => b - a);
+            
+            const maxContribution = Math.max(...contributions);
+            const barWidth = (width - 100) / state.dimensions.length;
+            const chartHeight = height - 60;
+            
+            let x = 40;
+            contributions.forEach((contrib, idx) => {
+                const barHeight = (contrib / maxContribution) * chartHeight;
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(x, height - 40 - barHeight, barWidth * 0.8, barHeight);
+                
+                ctx.fillStyle = '#a78bfa';
+                ctx.font = '11px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.fillText(contrib.toFixed(1) + '%', x + barWidth * 0.4, height - 15);
+                
+                x += barWidth;
+            });
+        }
+        
+        function redrawMonteHistogram() {
+            const canvas = document.getElementById('monte-histogram');
+            if (!canvas || !state.monteCarloResults) return;
+            
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, width, height);
+            
+            const mc = state.monteCarloResults;
+            const min = mc.min;
+            const max = mc.max;
+            const range = max - min;
+            const bins = 40;
+            const binWidth = range / bins;
+            
+            // Create histogram
+            const histogram = new Array(bins).fill(0);
+            mc.results.forEach(val => {
+                const binIdx = Math.floor((val - min) / binWidth);
+                if (binIdx >= 0 && binIdx < bins) histogram[binIdx]++;
+            });
+            
+            const maxCount = Math.max(...histogram);
+            const chartLeft = 50;
+            const chartTop = 40;
+            const chartWidth = width - 100;
+            const chartHeight = height - 100;
+            
+            // Draw bars
+            histogram.forEach((count, idx) => {
+                const barHeight = (count / maxCount) * chartHeight;
+                const x = chartLeft + (idx / bins) * chartWidth;
+                const barWidth = chartWidth / bins;
+                
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(x, chartTop + chartHeight - barHeight, barWidth * 0.9, barHeight);
+            });
+            
+            // Draw normal distribution curve
+            ctx.strokeStyle = '#a78bfa';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            for (let i = 0; i < chartWidth; i++) {
+                const val = min + (i / chartWidth) * range;
+                const z = (val - mc.mean) / mc.stddev;
+                const prob = (1 / (mc.stddev * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * z * z);
+                const y = chartTop + chartHeight - (prob * maxCount / mc.stddev) * chartHeight;
+                
+                if (i === 0) ctx.moveTo(chartLeft + i, y);
+                else ctx.lineTo(chartLeft + i, y);
+            }
+            ctx.stroke();
+            
+            // Draw axes
+            ctx.strokeStyle = '#71717a';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(chartLeft, chartTop + chartHeight);
+            ctx.lineTo(chartLeft + chartWidth, chartTop + chartHeight);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(chartLeft, chartTop);
+            ctx.lineTo(chartLeft, chartTop + chartHeight);
+            ctx.stroke();
+            
+            // Draw labels
+            ctx.fillStyle = '#71717a';
+            ctx.font = '11px JetBrains Mono';
+            ctx.textAlign = 'center';
+            ctx.fillText(min.toFixed(3), chartLeft, height - 20);
+            ctx.fillText(max.toFixed(3), chartLeft + chartWidth, height - 20);
+            ctx.textAlign = 'right';
+            ctx.fillText('0', chartLeft - 10, chartTop + chartHeight + 4);
+            ctx.fillText(maxCount.toString(), chartLeft - 10, chartTop + 4);
+        }
+        
+        function updateCpk() {
+            const usl = parseFloat(document.getElementById('usl-input').value);
+            const lsl = parseFloat(document.getElementById('lsl-input').value);
+            
+            if (!usl && !lsl) {
+                document.getElementById('stat-cpk').textContent = '-';
+                document.getElementById('cpk-status').textContent = 'Set spec limits to calculate Cpk';
+                return;
+            }
+            
+            const wc = calculateWorstCase();
+            const stat = calculateStatistical();
+            const cpk = calculateCpk(wc.nominal, stat.sigma, usl, lsl);
+            
+            document.getElementById('stat-cpk').textContent = cpk.toFixed(4);
+            
+            if (cpk >= 1.33) {
+                document.getElementById('cpk-status').textContent = 'Good process capability';
+            } else if (cpk >= 1.0) {
+                document.getElementById('cpk-status').textContent = 'Acceptable capability';
+            } else {
+                document.getElementById('cpk-status').textContent = 'Poor capability - improve process';
+            }
+            
+            state.usl = usl;
+            state.lsl = lsl;
+        }
+        
+        // Render Function
+        function render() {
+            renderDimensionsList();
+            updateQuickStats();
+            updateAnalysisTab();
+            drawDiagram();
+        }
+        
+        function renderDimensionsList() {
+            const list = document.getElementById('dimensions-list');
+            const empty = document.getElementById('empty-state');
+            
+            if (state.dimensions.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            
+            empty.classList.add('hidden');
+            list.innerHTML = state.dimensions.map((dim, idx) => `
+                <div class="dimension-item bg-zinc-800 border border-zinc-700 rounded-lg p-4 hover:border-amber-500/50 transition-all duration-300">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="drag-handle cursor-grab active:cursor-grabbing text-zinc-500 hover:text-amber-500">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                <path d="M8 5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM8 10a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM8 15a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 10a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 15a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"></path>
+                            </svg>
+                        </div>
+                        <input type="text" value="${dim.name}" onchange="updateDimension(${dim.id}, 'name', this.value)" class="flex-1 bg-zinc-700 border border-zinc-600 rounded px-3 py-1.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                        <div class="flex gap-1">
+                            <button onclick="moveDimension(${dim.id}, 'up')" class="text-zinc-500 hover:text-amber-500 transition-colors" title="Move up">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>
+                            </button>
+                            <button onclick="moveDimension(${dim.id}, 'down')" class="text-zinc-500 hover:text-amber-500 transition-colors" title="Move down">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <button onclick="removeDimension(${dim.id})" class="text-zinc-500 hover:text-red-500 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-3 gap-3 mb-3">
+                        <div>
+                            <label class="block text-zinc-400 text-xs font-mono mb-1">Nominal</label>
+                            <input type="number" value="${dim.nominal}" onchange="updateDimension(${dim.id}, 'nominal', this.value)" step="0.001" class="w-full bg-zinc-700 border border-zinc-600 rounded px-3 py-1.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-zinc-400 text-xs font-mono mb-1">Tolerance (±)</label>
+                            <input type="number" value="${dim.tolerance}" onchange="updateDimension(${dim.id}, 'tolerance', this.value)" step="0.001" class="w-full bg-zinc-700 border border-zinc-600 rounded px-3 py-1.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-zinc-400 text-xs font-mono mb-1">Direction</label>
+                            <select onchange="updateDimension(${dim.id}, 'direction', this.value)" class="w-full bg-zinc-700 border border-zinc-600 rounded px-3 py-1.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                                <option value="positive" ${dim.direction === 'positive' ? 'selected' : ''}>Positive</option>
+                                <option value="negative" ${dim.direction === 'negative' ? 'selected' : ''}>Negative</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-zinc-400 text-xs font-mono mb-1">Distribution Type</label>
+                        <select onchange="updateDimension(${dim.id}, 'distribution', this.value)" class="w-full bg-zinc-700 border border-zinc-600 rounded px-3 py-1.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                            <option value="normal" ${dim.distribution === 'normal' ? 'selected' : ''}>Normal (Gaussian)</option>
+                            <option value="uniform" ${dim.distribution === 'uniform' ? 'selected' : ''}>Uniform</option>
+                            <option value="triangular" ${dim.distribution === 'triangular' ? 'selected' : ''}>Triangular</option>
+                        </select>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function updateQuickStats() {
+            const wc = calculateWorstCase();
+            document.getElementById('stat-count').textContent = state.dimensions.length;
+            document.getElementById('stat-tolerance').textContent = '±' + wc.totalTolerance.toFixed(3);
+            document.getElementById('stat-range').textContent = (wc.max - wc.min).toFixed(3);
+        }
+        
+        function updateAnalysisTab() {
+            if (state.dimensions.length === 0) {
+                document.getElementById('breakdown-table').innerHTML = '<tr><td colspan="6" class="text-center py-4 text-zinc-400">Add dimensions to see breakdown</td></tr>';
+                return;
+            }
+            
+            const wc = calculateWorstCase();
+            const stat = calculateStatistical();
+            
+            document.getElementById('wc-nominal').textContent = wc.nominal.toFixed(3);
+            document.getElementById('wc-max').textContent = (wc.max > 0 ? '+' : '') + wc.max.toFixed(3);
+            document.getElementById('wc-min').textContent = (wc.min > 0 ? '+' : '') + wc.min.toFixed(3);
+            document.getElementById('wc-total').textContent = '±' + (wc.totalTolerance / 2).toFixed(3);
+            
+            document.getElementById('stat-sigma').textContent = stat.sigma.toFixed(4);
+            document.getElementById('stat-3sigma').textContent = '±' + stat.range3Sigma.toFixed(3);
+            document.getElementById('stat-4sigma').textContent = '±' + stat.range4Sigma.toFixed(3);
+            document.getElementById('stat-6sigma').textContent = '±' + stat.range6Sigma.toFixed(3);
+            
+            // Breakdown table
+            const totalSigmaSq = state.dimensions.reduce((sum, dim) => {
+                let dimSigma = 0;
+                if (dim.distribution === 'normal') {
+                    dimSigma = dim.tolerance / 3;
+                } else if (dim.distribution === 'uniform') {
+                    dimSigma = dim.tolerance / Math.sqrt(3);
+                } else if (dim.distribution === 'triangular') {
+                    dimSigma = dim.tolerance / Math.sqrt(6);
+                }
+                return sum + dimSigma * dimSigma;
+            }, 0);
+            
+            const rows = state.dimensions.map(dim => {
+                let dimSigma = 0;
+                if (dim.distribution === 'normal') {
+                    dimSigma = dim.tolerance / 3;
+                } else if (dim.distribution === 'uniform') {
+                    dimSigma = dim.tolerance / Math.sqrt(3);
+                } else if (dim.distribution === 'triangular') {
+                    dimSigma = dim.tolerance / Math.sqrt(6);
+                }
+                const contrib = (dimSigma * dimSigma) / totalSigmaSq * 100;
+                
+                return `
+                    <tr class="border-b border-zinc-800">
+                        <td class="py-3 px-4">${dim.name}</td>
+                        <td class="text-right py-3 px-4">${dim.nominal.toFixed(3)}</td>
+                        <td class="text-right py-3 px-4">±${dim.tolerance.toFixed(3)}</td>
+                        <td class="text-right py-3 px-4">${dim.direction}</td>
+                        <td class="text-right py-3 px-4">${dim.distribution}</td>
+                        <td class="text-right py-3 px-4 text-amber-500 font-bold">${contrib.toFixed(1)}%</td>
+                    </tr>
+                `;
+            }).join('');
+            
+            document.getElementById('breakdown-table').innerHTML = rows;
+        }
+        
+        function generateReport() {
+            if (state.dimensions.length === 0) {
+                document.getElementById('report-content').innerHTML = '<p class="text-zinc-400">Add dimensions to generate a report.</p>';
+                return;
+            }
+            
+            const wc = calculateWorstCase();
+            const stat = calculateStatistical();
+            
+            let html = `
+                <div class="bg-zinc-800 rounded-lg p-4 mb-4">
+                    <h3 class="font-mono font-bold text-amber-500 mb-3">Worst-Case Analysis</h3>
+                    <table class="w-full text-xs font-mono">
+                        <tr><td class="text-zinc-400">Nominal Closing Dimension:</td><td class="text-right text-amber-500 font-bold">${wc.nominal.toFixed(4)}</td></tr>
+                        <tr><td class="text-zinc-400">Maximum:</td><td class="text-right text-amber-500 font-bold">+${wc.max.toFixed(4)}</td></tr>
+                        <tr><td class="text-zinc-400">Minimum:</td><td class="text-right text-amber-500 font-bold">${wc.min.toFixed(4)}</td></tr>
+                        <tr><td class="text-zinc-400">Total Tolerance:</td><td class="text-right text-amber-500 font-bold">±${(wc.totalTolerance/2).toFixed(4)}</td></tr>
+                    </table>
+                </div>
+                
+                <div class="bg-zinc-800 rounded-lg p-4 mb-4">
+                    <h3 class="font-mono font-bold text-amber-500 mb-3">Statistical Analysis (RSS)</h3>
+                    <table class="w-full text-xs font-mono">
+                        <tr><td class="text-zinc-400">Standard Deviation (σ):</td><td class="text-right text-amber-500 font-bold">${stat.sigma.toFixed(4)}</td></tr>
+                        <tr><td class="text-zinc-400">3σ Range:</td><td class="text-right text-amber-500 font-bold">±${stat.range3Sigma.toFixed(4)}</td></tr>
+                        <tr><td class="text-zinc-400">4σ Range:</td><td class="text-right text-amber-500 font-bold">±${stat.range4Sigma.toFixed(4)}</td></tr>
+                        <tr><td class="text-zinc-400">6σ Range:</td><td class="text-right text-amber-500 font-bold">±${stat.range6Sigma.toFixed(4)}</td></tr>
+                    </table>
+                </div>
+                
+                <div class="bg-zinc-800 rounded-lg p-4 mb-4">
+                    <h3 class="font-mono font-bold text-amber-500 mb-3">Dimension Details</h3>
+                    <table class="w-full text-xs font-mono">
+                        <thead><tr class="text-amber-500 font-bold border-b border-zinc-700"><td class="py-2">Dimension</td><td class="text-right">Nominal</td><td class="text-right">Tolerance</td><td class="text-right">Direction</td></tr></thead>
+                        <tbody>
+                            ${state.dimensions.map(d => `<tr class="border-b border-zinc-700"><td class="py-2">${d.name}</td><td class="text-right">${d.nominal.toFixed(3)}</td><td class="text-right">±${d.tolerance.toFixed(3)}</td><td class="text-right">${d.direction}</td></tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            if (state.monteCarloResults) {
+                const mc = state.monteCarloResults;
+                html += `
+                    <div class="bg-zinc-800 rounded-lg p-4">
+                        <h3 class="font-mono font-bold text-amber-500 mb-3">Monte Carlo Results (${mc.iterations} iterations)</h3>
+                        <table class="w-full text-xs font-mono">
+                            <tr><td class="text-zinc-400">Mean:</td><td class="text-right text-amber-500 font-bold">${mc.mean.toFixed(4)}</td></tr>
+                            <tr><td class="text-zinc-400">Std Dev:</td><td class="text-right text-amber-500 font-bold">${mc.stddev.toFixed(4)}</td></tr>
+                            <tr><td class="text-zinc-400">Min:</td><td class="text-right text-amber-500 font-bold">${mc.min.toFixed(4)}</td></tr>
+                            <tr><td class="text-zinc-400">Max:</td><td class="text-right text-amber-500 font-bold">${mc.max.toFixed(4)}</td></tr>
+                            <tr><td class="text-zinc-400">Cp:</td><td class="text-right text-amber-500 font-bold">${mc.cp ? mc.cp.toFixed(4) : 'N/A'}</td></tr>
+                            <tr><td class="text-zinc-400">Cpk:</td><td class="text-right text-amber-500 font-bold">${mc.cpk ? mc.cpk.toFixed(4) : 'N/A'}</td></tr>
+                        </table>
+                    </div>
+                `;
+            }
+            
+            document.getElementById('report-content').innerHTML = html;
+        }
+        
+        function exportCSV() {
+            if (state.dimensions.length === 0) {
+                alert('Add dimensions first');
+                return;
+            }
+            
+            const wc = calculateWorstCase();
+            const stat = calculateStatistical();
+            
+            let csv = 'Tolerance Stack-up Analysis Report\n\n';
+            csv += 'Worst-Case Analysis\n';
+            csv += 'Nominal Closing,' + wc.nominal.toFixed(4) + '\n';
+            csv += 'Maximum,' + wc.max.toFixed(4) + '\n';
+            csv += 'Minimum,' + wc.min.toFixed(4) + '\n';
+            csv += 'Total Tolerance,' + (wc.totalTolerance/2).toFixed(4) + '\n\n';
+            
+            csv += 'Statistical Analysis\n';
+            csv += 'Standard Deviation (σ),' + stat.sigma.toFixed(4) + '\n';
+            csv += '3σ Range,' + stat.range3Sigma.toFixed(4) + '\n';
+            csv += '4σ Range,' + stat.range4Sigma.toFixed(4) + '\n';
+            csv += '6σ Range,' + stat.range6Sigma.toFixed(4) + '\n\n';
+            
+            csv += 'Dimensions\n';
+            csv += 'Name,Nominal,Tolerance,Direction,Distribution\n';
+            state.dimensions.forEach(dim => {
+                csv += `"${dim.name}",${dim.nominal},${dim.tolerance},${dim.direction},${dim.distribution}\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'tolerance-analysis.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        function exportJSON() {
+            if (state.dimensions.length === 0) {
+                alert('Add dimensions first');
+                return;
+            }
+            
+            const wc = calculateWorstCase();
+            const stat = calculateStatistical();
+            
+            const data = {
+                metadata: {
+                    timestamp: new Date().toISOString(),
+                    tool: 'Tolerance Stack-up Analyzer'
+                },
+                dimensions: state.dimensions,
+                worstCaseAnalysis: {
+                    nominalClosing: wc.nominal,
+                    maximum: wc.max,
+                    minimum: wc.min,
+                    totalTolerance: wc.totalTolerance / 2
+                },
+                statisticalAnalysis: {
+                    standardDeviation: stat.sigma,
+                    range3Sigma: stat.range3Sigma,
+                    range4Sigma: stat.range4Sigma,
+                    range6Sigma: stat.range6Sigma
+                },
+                monteCarloResults: state.monteCarloResults ? {
+                    iterations: state.monteCarloResults.iterations,
+                    mean: state.monteCarloResults.mean,
+                    stdDev: state.monteCarloResults.stddev,
+                    min: state.monteCarloResults.min,
+                    max: state.monteCarloResults.max,
+                    cp: state.monteCarloResults.cp,
+                    cpk: state.monteCarloResults.cpk
+                } : null
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'tolerance-analysis.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        // Initialize
+        window.addEventListener('load', () => {
+            render();
+            generateReport();
+            lucide.createIcons();
+        });
+        
+        // Monitor tab switches for report updates
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                setTimeout(() => {
+                    generateReport();
+                }, 100);
+            });
+        });
+    </script>
+</body>
+</html>

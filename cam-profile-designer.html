@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Cam Profile Designer - Advanced kinematic analysis and visualization">
+    <meta name="theme-color" content="#09090b">
+    <title>Cam Profile Designer</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        body {
+            background-color: #09090b;
+            color: #e4e4e7;
+        }
+        
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #27272a;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #52525b;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #71717a;
+        }
+        
+        /* Terminal dots */
+        .terminal-dots {
+            display: flex;
+            gap: 8px;
+            padding: 12px;
+        }
+        
+        .terminal-dots span {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .dot-red { background-color: #ef4444; }
+        .dot-yellow { background-color: #f59e0b; }
+        .dot-green { background-color: #10b981; }
+        
+        /* Canvas styling */
+        canvas {
+            background: #18181b;
+            border: 1px solid #3f3f46;
+            border-radius: 8px;
+        }
+        
+        /* Smooth transitions */
+        .transition-all {
+            transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        /* Input styling */
+        input:focus {
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.1);
+        }
+        
+        select:focus {
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.1);
+        }
+        
+        /* Segment visualization */
+        .segment-bar {
+            display: flex;
+            height: 30px;
+            background: #27272a;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #3f3f46;
+        }
+        
+        .segment-block {
+            flex-shrink: 0;
+            border-right: 1px solid #18181b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+            color: #18181b;
+            transition: opacity 200ms;
+        }
+        
+        .segment-block:hover {
+            opacity: 0.8;
+        }
+        
+        /* Data table */
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        
+        th {
+            background: #18181b;
+            color: #f59e0b;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        th:hover {
+            background: #27272a;
+        }
+        
+        td {
+            border-bottom: 1px solid #3f3f46;
+            font-family: 'JetBrains Mono', monospace;
+            color: #a1a1aa;
+            font-size: 13px;
+        }
+        
+        tr:hover td {
+            background: #18181b;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100">
+    <div class="min-h-screen flex flex-col">
+        <!-- Header -->
+        <header class="border-b border-zinc-700 bg-zinc-900 sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="terminal-dots">
+                            <span class="dot-red"></span>
+                            <span class="dot-yellow"></span>
+                            <span class="dot-green"></span>
+                        </div>
+                        <h1 class="font-mono font-bold text-amber-500 text-2xl">CAM PROFILE DESIGNER</h1>
+                    </div>
+                    <div class="flex items-center gap-2 text-zinc-400 text-xs">
+                        <span>v1.0.0</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 max-w-7xl mx-auto w-full px-6 py-8">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <!-- Left Sidebar: Controls -->
+                <div class="lg:col-span-1 space-y-6">
+                    <!-- Presets -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">PRESETS</h2>
+                        <div class="space-y-2">
+                            <button onclick="loadPreset('valve')" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg text-sm transition-all duration-300">Engine Valve</button>
+                            <button onclick="loadPreset('indexer')" class="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-mono font-bold px-4 py-2.5 rounded-lg text-sm border border-zinc-700 transition-all duration-300">Indexer</button>
+                            <button onclick="loadPreset('simple')" class="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-mono font-bold px-4 py-2.5 rounded-lg text-sm border border-zinc-700 transition-all duration-300">Simple Rise-Return</button>
+                        </div>
+                    </div>
+
+                    <!-- Cam Parameters -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">CAM PARAMETERS</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Base Radius (mm)</label>
+                                <input type="number" id="baseRadius" value="30" min="10" max="200" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none" onchange="updateCam()">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Follower Type</label>
+                                <select id="followerType" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none" onchange="updateCam()">
+                                    <option value="flat">Flat-Face</option>
+                                    <option value="roller">Roller</option>
+                                    <option value="knife">Knife-Edge</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Roller Radius (mm)</label>
+                                <input type="number" id="rollerRadius" value="5" min="1" max="50" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none" onchange="updateCam()">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Rotation</label>
+                                <select id="rotation" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none" onchange="updateCam()">
+                                    <option value="cw">Clockwise</option>
+                                    <option value="ccw">Counter-Clockwise</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Max Pressure Angle (°)</label>
+                                <input type="number" id="maxPressureAngle" value="30" min="5" max="80" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none" onchange="updateCam()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Motion Segments -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">MOTION SEGMENTS</h2>
+                        <div id="segmentsList" class="space-y-3"></div>
+                        <button onclick="addSegment()" class="w-full mt-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-mono font-bold px-4 py-2.5 rounded-lg text-sm border border-zinc-700 transition-all duration-300">+ Add Segment</button>
+                    </div>
+
+                    <!-- Segment Editor -->
+                    <div id="segmentEditor" class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300 hidden">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">SEGMENT EDITOR</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Motion Type</label>
+                                <select id="segmentMotionLaw" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                                    <option value="sh">Simple Harmonic</option>
+                                    <option value="cycloidal">Cycloidal</option>
+                                    <option value="mtrp">Modified Trapezoid</option>
+                                    <option value="poly345">Polynomial 3-4-5</option>
+                                    <option value="cv">Constant Velocity</option>
+                                    <option value="msin">Modified Sine</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Start Angle (°)</label>
+                                <input type="number" id="segmentStartAngle" min="0" max="360" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">End Angle (°)</label>
+                                <input type="number" id="segmentEndAngle" min="0" max="360" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Lift/Displacement (mm)</label>
+                                <input type="number" id="segmentLift" min="-100" max="100" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                            </div>
+                            
+                            <div class="flex gap-2">
+                                <button onclick="saveSegment()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg text-sm transition-all duration-300">Save</button>
+                                <button onclick="cancelSegmentEdit()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-mono font-bold px-4 py-2.5 rounded-lg text-sm border border-zinc-700 transition-all duration-300">Cancel</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Export -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">EXPORT</h2>
+                        <button onclick="exportCSV()" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg text-sm transition-all duration-300">Export CSV</button>
+                    </div>
+                </div>
+
+                <!-- Right Content: Visualizations -->
+                <div class="lg:col-span-3 space-y-6">
+                    <!-- Segment Visualization -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">CAM ROTATION BREAKDOWN</h2>
+                        <div id="segmentBar" class="segment-bar"></div>
+                        <div class="text-xs text-zinc-400 mt-2">Total: <span id="totalAngle" class="font-mono text-amber-500">0</span>° / 360°</div>
+                    </div>
+
+                    <!-- SVAJ Diagrams -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">SVAJ DIAGRAMS</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <canvas id="chartS" width="600" height="120"></canvas>
+                                <div class="text-xs text-zinc-400 mt-1 font-mono">Displacement (S)</div>
+                            </div>
+                            <div>
+                                <canvas id="chartV" width="600" height="120"></canvas>
+                                <div class="text-xs text-zinc-400 mt-1 font-mono">Velocity (V)</div>
+                            </div>
+                            <div>
+                                <canvas id="chartA" width="600" height="120"></canvas>
+                                <div class="text-xs text-zinc-400 mt-1 font-mono">Acceleration (A)</div>
+                            </div>
+                            <div>
+                                <canvas id="chartJ" width="600" height="120"></canvas>
+                                <div class="text-xs text-zinc-400 mt-1 font-mono">Jerk (J)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cam Profile Visualization -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">CAM PROFILE & ANIMATION</h2>
+                        <canvas id="camCanvas" width="400" height="400"></canvas>
+                        <div class="mt-4 flex gap-2 items-center">
+                            <button id="playBtn" onclick="toggleAnimation()" class="bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg text-sm transition-all duration-300">Play</button>
+                            <input type="range" id="animationSpeed" min="0.1" max="3" step="0.1" value="1" class="flex-1" style="accent-color: #f59e0b;">
+                            <span class="text-xs text-zinc-400 font-mono">Speed: <span id="speedLabel">1.0x</span></span>
+                        </div>
+                        <div class="text-xs text-zinc-400 mt-2 font-mono">
+                            Angle: <span id="currentAngle" class="text-amber-500">0.0</span>° | Pressure: <span id="currentPressure" class="text-amber-500">0.0</span>°
+                        </div>
+                    </div>
+
+                    <!-- Pressure Angle Analysis -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">PRESSURE ANGLE ANALYSIS</h2>
+                        <canvas id="chartPressure" width="600" height="200"></canvas>
+                        <div class="mt-4 grid grid-cols-3 gap-4 text-sm">
+                            <div class="bg-zinc-800 rounded p-3 border border-zinc-700">
+                                <div class="text-zinc-400 text-xs mb-1">Max Pressure</div>
+                                <div class="font-mono text-amber-500 font-bold"><span id="maxPressureValue">0.0</span>°</div>
+                            </div>
+                            <div class="bg-zinc-800 rounded p-3 border border-zinc-700">
+                                <div class="text-zinc-400 text-xs mb-1">Exceeded Limit</div>
+                                <div class="font-mono text-amber-500 font-bold"><span id="exceedCount">0</span></div>
+                            </div>
+                            <div class="bg-zinc-800 rounded p-3 border border-zinc-700">
+                                <div class="text-zinc-400 text-xs mb-1">Pressure at Peak</div>
+                                <div class="font-mono text-amber-500 font-bold"><span id="peakPressure">0.0</span>°</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Table -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 transition-all duration-300">
+                        <h2 class="font-mono font-bold text-amber-500 text-sm mb-4">DATA TABLE</h2>
+                        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+                            <table class="w-full text-xs">
+                                <thead>
+                                    <tr>
+                                        <th class="px-4 py-2 text-left cursor-pointer" onclick="sortTable(0)">Angle (°)</th>
+                                        <th class="px-4 py-2 text-left cursor-pointer" onclick="sortTable(1)">S (mm)</th>
+                                        <th class="px-4 py-2 text-left cursor-pointer" onclick="sortTable(2)">V (mm/°)</th>
+                                        <th class="px-4 py-2 text-left cursor-pointer" onclick="sortTable(3)">A (mm/°²)</th>
+                                        <th class="px-4 py-2 text-left cursor-pointer" onclick="sortTable(4)">J (mm/°³)</th>
+                                        <th class="px-4 py-2 text-left cursor-pointer" onclick="sortTable(5)">Pressure (°)</th>
+                                        <th class="px-4 py-2 text-left cursor-pointer" onclick="sortTable(6)">R (mm)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dataTable">
+                                    <tr><td colspan="7" class="px-4 py-2 text-center text-zinc-500">No data</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // State
+        let segments = [];
+        let camData = {
+            baseRadius: 30,
+            followerType: 'flat',
+            rollerRadius: 5,
+            rotation: 'cw',
+            maxPressureAngle: 30
+        };
+        let svajData = [];
+        let isAnimating = false;
+        let animationAngle = 0;
+        let editingSegmentIndex = -1;
+        let tableData = [];
+
+        const colors = {
+            rise: '#f59e0b',
+            dwell: '#3b82f6',
+            return: '#ef4444',
+            dwell2: '#8b5cf6'
+        };
+
+        // Motion Law Functions
+        function motionLaw(type, theta, beta, h) {
+            theta = theta / beta; // normalize to [0, 1]
+            if (theta < 0 || theta > 1) return 0;
+
+            switch(type) {
+                case 'sh': // Simple Harmonic
+                    return h / 2 * (1 - Math.cos(Math.PI * theta));
+                
+                case 'cycloidal': // Cycloidal
+                    return h * (theta - Math.sin(2 * Math.PI * theta) / (2 * Math.PI));
+                
+                case 'mtrp': // Modified Trapezoid
+                    if (theta < 0.25) return h * 2 * theta * theta;
+                    else if (theta < 0.75) return h * (0.5 - 2 * (theta - 0.5) * (theta - 0.5));
+                    else return h * (1 - 2 * (1 - theta) * (1 - theta));
+                
+                case 'poly345': // Polynomial 3-4-5
+                    return h * (10 * theta * theta * theta - 15 * theta * theta * theta * theta + 6 * theta * theta * theta * theta * theta);
+                
+                case 'cv': // Constant Velocity
+                    return h * theta;
+                
+                case 'msin': // Modified Sine
+                    if (theta < 0.5) return h / 2 * (1 - Math.cos(Math.PI * theta));
+                    else return h / 2 * (1 + Math.sin(Math.PI * (theta - 0.5)));
+                
+                default: return 0;
+            }
+        }
+
+        // Numerical derivative
+        function derivative(type, theta, beta, h, delta = 0.0001) {
+            const f1 = motionLaw(type, theta - delta, beta, h);
+            const f2 = motionLaw(type, theta + delta, beta, h);
+            return (f2 - f1) / (2 * delta);
+        }
+
+        // Calculate SVAJ data
+        function calculateSVAJ() {
+            svajData = [];
+            let angleStep = 1; // every 1 degree
+
+            for (let angle = 0; angle <= 360; angle += angleStep) {
+                let s = 0, v = 0, a = 0, j = 0;
+
+                // Find which segment contains this angle
+                for (let seg of segments) {
+                    if (angle >= seg.startAngle && angle <= seg.endAngle) {
+                        const beta = seg.endAngle - seg.startAngle;
+                        const theta = angle - seg.startAngle;
+                        const h = seg.lift;
+
+                        s = seg.initialDisplacement + motionLaw(seg.motionLaw, theta, beta, h);
+                        
+                        // Velocity (ds/dθ in degrees)
+                        const dsdtheta = derivative(seg.motionLaw, theta, beta, h);
+                        v = dsdtheta;
+                        
+                        // Acceleration (dv/dθ)
+                        const delta = 0.01;
+                        const v1 = derivative(seg.motionLaw, theta - delta, beta, h);
+                        const v2 = derivative(seg.motionLaw, theta + delta, beta, h);
+                        a = (v2 - v1) / (2 * delta);
+                        
+                        // Jerk (da/dθ)
+                        const a1 = (v1 - derivative(seg.motionLaw, theta - 2*delta, beta, h)) / (2 * delta);
+                        const a2 = (v2 - derivative(seg.motionLaw, theta + 2*delta, beta, h)) / (2 * delta);
+                        j = (a2 - a1) / (2 * delta);
+                        
+                        break;
+                    }
+                }
+
+                svajData.push({
+                    angle: angle,
+                    s: s,
+                    v: v,
+                    a: a,
+                    j: j
+                });
+            }
+        }
+
+        // Calculate pressure angle
+        function calculatePressureAngle(angle) {
+            if (svajData.length === 0) return 0;
+            
+            const angleIdx = Math.round(angle) % 360;
+            const data = svajData.find(d => Math.abs(d.angle - angleIdx) < 0.5);
+            
+            if (!data) return 0;
+            
+            // Pressure angle = arctan(v / (baseRadius + s))
+            const basePlusDisp = camData.baseRadius + data.s;
+            if (basePlusDisp <= 0) return 0;
+            
+            const pressureAngle = Math.atan(Math.abs(data.v) / basePlusDisp) * 180 / Math.PI;
+            return Math.min(pressureAngle, 89);
+        }
+
+        // Draw SVAJ charts
+        function drawSVAJCharts() {
+            if (svajData.length === 0) return;
+
+            const charts = [
+                { canvas: 'chartS', key: 's', label: 'S (mm)', color: '#f59e0b' },
+                { canvas: 'chartV', key: 'v', label: 'V (mm/°)', color: '#3b82f6' },
+                { canvas: 'chartA', key: 'a', label: 'A (mm/°²)', color: '#ef4444' },
+                { canvas: 'chartJ', key: 'j', label: 'J (mm/°³)', color: '#8b5cf6' }
+            ];
+
+            charts.forEach(chart => {
+                const canvas = document.getElementById(chart.canvas);
+                const ctx = canvas.getContext('2d');
+                const width = canvas.width;
+                const height = canvas.height;
+
+                // Clear
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(0, 0, width, height);
+
+                // Find min/max
+                const values = svajData.map(d => d[chart.key]);
+                const min = Math.min(...values);
+                const max = Math.max(...values);
+                const range = max - min === 0 ? 1 : max - min;
+
+                // Draw grid
+                ctx.strokeStyle = '#3f3f46';
+                ctx.lineWidth = 0.5;
+                ctx.font = '10px JetBrains Mono';
+                ctx.fillStyle = '#a1a1aa';
+
+                for (let i = 0; i <= 360; i += 45) {
+                    const x = (i / 360) * width;
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, height);
+                    ctx.stroke();
+                    if (i % 90 === 0) ctx.fillText(i + '°', x - 15, height - 5);
+                }
+
+                // Draw data
+                ctx.strokeStyle = chart.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+
+                svajData.forEach((d, idx) => {
+                    const x = (d.angle / 360) * width;
+                    const normalized = (d[chart.key] - min) / range;
+                    const y = height - (normalized * (height - 20)) - 10;
+
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+
+                ctx.stroke();
+
+                // Draw cursor if animating
+                if (isAnimating) {
+                    const x = (animationAngle / 360) * width;
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([3, 3]);
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, height);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                // Border
+                ctx.strokeStyle = '#3f3f46';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(0, 0, width, height);
+            });
+        }
+
+        // Draw cam profile
+        function drawCamProfile() {
+            const canvas = document.getElementById('camCanvas');
+            const ctx = canvas.getContext('2d');
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const scale = 3;
+
+            // Clear
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#3f3f46';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(0, 0, canvas.width, canvas.height);
+
+            // Get current displacement
+            let currentDisp = 0;
+            const angleIdx = Math.round(animationAngle) % 360;
+            const data = svajData.find(d => Math.abs(d.angle - angleIdx) < 0.5);
+            if (data) currentDisp = data.s;
+
+            // Draw base circle
+            ctx.strokeStyle = '#52525b';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(cx, cy, camData.baseRadius * scale, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Draw pitch curve (cam surface)
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+
+            let isFirst = true;
+            for (let angle = 0; angle <= 360; angle += 2) {
+                const idx = Math.round(angle) % 360;
+                const d = svajData.find(d => Math.abs(d.angle - idx) < 0.5);
+                const disp = d ? d.s : 0;
+                const radius = camData.baseRadius + disp;
+
+                // Add follower radius
+                let totalRadius = radius;
+                if (camData.followerType === 'roller') {
+                    totalRadius += camData.rollerRadius;
+                }
+
+                const rad = angle * Math.PI / 180;
+                const x = cx + totalRadius * scale * Math.cos(rad);
+                const y = cy + totalRadius * scale * Math.sin(rad);
+
+                if (isFirst) {
+                    ctx.moveTo(x, y);
+                    isFirst = false;
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+
+            ctx.closePath();
+            ctx.stroke();
+
+            // Draw current follower position
+            const currentRadius = camData.baseRadius + currentDisp;
+            let totalRadius = currentRadius;
+            if (camData.followerType === 'roller') {
+                totalRadius += camData.rollerRadius;
+            }
+
+            const rad = animationAngle * Math.PI / 180;
+            const fx = cx + totalRadius * scale * Math.cos(rad);
+            const fy = cy + totalRadius * scale * Math.sin(rad);
+
+            // Draw follower
+            ctx.fillStyle = '#3b82f6';
+            if (camData.followerType === 'roller') {
+                ctx.beginPath();
+                ctx.arc(fx, fy, camData.rollerRadius * scale, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (camData.followerType === 'flat') {
+                ctx.fillRect(fx - 8, fy - 2, 16, 4);
+            } else {
+                ctx.fillRect(fx - 2, fy - 8, 4, 16);
+            }
+
+            // Draw pressure angle limit indicator
+            const maxPressure = camData.maxPressureAngle;
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            const limitRadius = camData.baseRadius * scale * 1.2;
+            ctx.arc(cx, cy, limitRadius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Border
+            ctx.strokeStyle = '#52525b';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Draw pressure angle chart
+        function drawPressureChart() {
+            const canvas = document.getElementById('chartPressure');
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            const maxLimit = camData.maxPressureAngle;
+
+            // Clear
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, width, height);
+
+            // Calculate pressure angles for all positions
+            const pressureData = [];
+            let maxPressure = 0;
+            let exceedCount = 0;
+
+            for (let angle = 0; angle <= 360; angle += 1) {
+                const pressure = calculatePressureAngle(angle);
+                pressureData.push(pressure);
+                if (pressure > maxPressure) maxPressure = pressure;
+                if (pressure > maxLimit) exceedCount++;
+            }
+
+            // Draw grid and limit line
+            ctx.strokeStyle = '#3f3f46';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i <= 360; i += 45) {
+                const x = (i / 360) * width;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+
+            // Draw pressure limit
+            const limitY = height - (maxLimit / 90) * (height - 20) - 10;
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(0, limitY);
+            ctx.lineTo(width, limitY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw pressure curve
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+
+            pressureData.forEach((p, idx) => {
+                const x = (idx / 360) * width;
+                const y = height - (p / 90) * (height - 20) - 10;
+
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+
+            ctx.stroke();
+
+            // Fill exceeded regions
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.2)';
+            ctx.beginPath();
+
+            pressureData.forEach((p, idx) => {
+                const x = (idx / 360) * width;
+                if (p > maxLimit) {
+                    ctx.fillRect(x - 1, 0, 2, height);
+                }
+            });
+
+            // Update stats
+            document.getElementById('maxPressureValue').textContent = maxPressure.toFixed(1);
+            document.getElementById('exceedCount').textContent = exceedCount;
+
+            // Find peak pressure location
+            const peakIdx = pressureData.indexOf(maxPressure);
+            const peakAngle = peakIdx;
+            const peakData = svajData.find(d => Math.abs(d.angle - peakAngle) < 0.5);
+            if (peakData) {
+                document.getElementById('peakPressure').textContent = calculatePressureAngle(peakAngle).toFixed(1);
+            }
+
+            // Border
+            ctx.strokeStyle = '#52525b';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(0, 0, width, height);
+        }
+
+        // Update cam
+        function updateCam() {
+            camData.baseRadius = parseFloat(document.getElementById('baseRadius').value);
+            camData.followerType = document.getElementById('followerType').value;
+            camData.rollerRadius = parseFloat(document.getElementById('rollerRadius').value);
+            camData.rotation = document.getElementById('rotation').value;
+            camData.maxPressureAngle = parseFloat(document.getElementById('maxPressureAngle').value);
+
+            calculateSVAJ();
+            renderSegments();
+            drawSVAJCharts();
+            drawCamProfile();
+            drawPressureChart();
+            generateTableData();
+            drawDataTable();
+        }
+
+        // Segment management
+        function addSegment() {
+            const segment = {
+                id: Date.now(),
+                startAngle: 0,
+                endAngle: 90,
+                lift: 10,
+                motionLaw: 'poly345',
+                initialDisplacement: 0
+            };
+            segments.push(segment);
+            renderSegments();
+        }
+
+        function renderSegments() {
+            const list = document.getElementById('segmentsList');
+            list.innerHTML = '';
+
+            let totalAngle = 0;
+            segments.forEach((seg, idx) => {
+                const span = seg.endAngle - seg.startAngle;
+                totalAngle += span;
+
+                const div = document.createElement('div');
+                div.className = 'bg-zinc-800 border border-zinc-700 rounded p-3 text-xs';
+                div.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="font-mono font-bold text-amber-500">${seg.startAngle}° → ${seg.endAngle}°</div>
+                        <div class="flex gap-1">
+                            <button onclick="editSegment(${idx})" class="bg-amber-500 hover:bg-amber-400 text-zinc-900 px-2 py-1 rounded text-xs font-mono font-bold">Edit</button>
+                            <button onclick="deleteSegment(${idx})" class="bg-red-500 hover:bg-red-400 text-white px-2 py-1 rounded text-xs font-mono font-bold">Delete</button>
+                        </div>
+                    </div>
+                    <div class="text-zinc-400 font-mono text-xs">
+                        ${seg.motionLaw} | ${seg.lift.toFixed(1)} mm
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+
+            document.getElementById('totalAngle').textContent = totalAngle.toFixed(1);
+
+            // Draw segment bar
+            const bar = document.getElementById('segmentBar');
+            bar.innerHTML = '';
+
+            const segmentColors = [colors.rise, colors.dwell, colors.return, colors.dwell2];
+
+            segments.forEach((seg, idx) => {
+                const span = (seg.endAngle - seg.startAngle) / 360 * 100;
+                const block = document.createElement('div');
+                block.className = 'segment-block';
+                block.style.width = span + '%';
+                block.style.backgroundColor = segmentColors[idx % segmentColors.length];
+                block.textContent = span.toFixed(1) + '%';
+                bar.appendChild(block);
+            });
+        }
+
+        function editSegment(idx) {
+            editingSegmentIndex = idx;
+            const seg = segments[idx];
+
+            document.getElementById('segmentMotionLaw').value = seg.motionLaw;
+            document.getElementById('segmentStartAngle').value = seg.startAngle;
+            document.getElementById('segmentEndAngle').value = seg.endAngle;
+            document.getElementById('segmentLift').value = seg.lift;
+
+            document.getElementById('segmentEditor').classList.remove('hidden');
+        }
+
+        function saveSegment() {
+            if (editingSegmentIndex === -1) return;
+
+            segments[editingSegmentIndex].motionLaw = document.getElementById('segmentMotionLaw').value;
+            segments[editingSegmentIndex].startAngle = parseFloat(document.getElementById('segmentStartAngle').value);
+            segments[editingSegmentIndex].endAngle = parseFloat(document.getElementById('segmentEndAngle').value);
+            segments[editingSegmentIndex].lift = parseFloat(document.getElementById('segmentLift').value);
+
+            cancelSegmentEdit();
+            updateCam();
+        }
+
+        function cancelSegmentEdit() {
+            editingSegmentIndex = -1;
+            document.getElementById('segmentEditor').classList.add('hidden');
+        }
+
+        function deleteSegment(idx) {
+            segments.splice(idx, 1);
+            renderSegments();
+            updateCam();
+        }
+
+        // Animation
+        function toggleAnimation() {
+            isAnimating = !isAnimating;
+            document.getElementById('playBtn').textContent = isAnimating ? 'Pause' : 'Play';
+            if (isAnimating) animate();
+        }
+
+        function animate() {
+            if (!isAnimating) return;
+
+            const speed = parseFloat(document.getElementById('animationSpeed').value);
+            animationAngle = (animationAngle + 0.5 * speed) % 360;
+
+            document.getElementById('currentAngle').textContent = animationAngle.toFixed(1);
+            document.getElementById('currentPressure').textContent = calculatePressureAngle(animationAngle).toFixed(1);
+            document.getElementById('speedLabel').textContent = speed.toFixed(1) + 'x';
+
+            drawSVAJCharts();
+            drawCamProfile();
+
+            requestAnimationFrame(animate);
+        }
+
+        // Data table
+        function generateTableData() {
+            tableData = [];
+            svajData.forEach(d => {
+                const pressure = calculatePressureAngle(d.angle);
+                const radius = camData.baseRadius + d.s;
+                tableData.push({
+                    angle: d.angle,
+                    s: d.s,
+                    v: d.v,
+                    a: d.a,
+                    j: d.j,
+                    pressure: pressure,
+                    radius: radius
+                });
+            });
+        }
+
+        function drawDataTable() {
+            const tbody = document.getElementById('dataTable');
+            tbody.innerHTML = '';
+
+            tableData.slice(0, 50).forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-4 py-2">${row.angle.toFixed(1)}</td>
+                    <td class="px-4 py-2">${row.s.toFixed(3)}</td>
+                    <td class="px-4 py-2">${row.v.toFixed(4)}</td>
+                    <td class="px-4 py-2">${row.a.toFixed(4)}</td>
+                    <td class="px-4 py-2">${row.j.toFixed(4)}</td>
+                    <td class="px-4 py-2">${row.pressure.toFixed(2)}</td>
+                    <td class="px-4 py-2">${row.radius.toFixed(2)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function sortTable(colIdx) {
+            const keys = ['angle', 's', 'v', 'a', 'j', 'pressure', 'radius'];
+            tableData.sort((a, b) => a[keys[colIdx]] - b[keys[colIdx]]);
+            drawDataTable();
+        }
+
+        function exportCSV() {
+            let csv = 'Angle (°),S (mm),V (mm/°),A (mm/°²),J (mm/°³),Pressure (°),Radius (mm)\n';
+            tableData.forEach(row => {
+                csv += `${row.angle.toFixed(1)},${row.s.toFixed(3)},${row.v.toFixed(4)},${row.a.toFixed(4)},${row.j.toFixed(4)},${row.pressure.toFixed(2)},${row.radius.toFixed(2)}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'cam-profile.csv';
+            a.click();
+        }
+
+        // Presets
+        function loadPreset(preset) {
+            segments = [];
+            switch(preset) {
+                case 'valve':
+                    document.getElementById('baseRadius').value = 20;
+                    segments.push({
+                        id: 1, startAngle: 0, endAngle: 90, lift: 8, motionLaw: 'poly345', initialDisplacement: 0
+                    });
+                    segments.push({
+                        id: 2, startAngle: 90, endAngle: 180, lift: 0, motionLaw: 'cv', initialDisplacement: 8
+                    });
+                    segments.push({
+                        id: 3, startAngle: 180, endAngle: 270, lift: -8, motionLaw: 'poly345', initialDisplacement: 8
+                    });
+                    segments.push({
+                        id: 4, startAngle: 270, endAngle: 360, lift: 0, motionLaw: 'cv', initialDisplacement: 0
+                    });
+                    break;
+                case 'indexer':
+                    document.getElementById('baseRadius').value = 35;
+                    segments.push({
+                        id: 1, startAngle: 0, endAngle: 120, lift: 15, motionLaw: 'cycloidal', initialDisplacement: 0
+                    });
+                    segments.push({
+                        id: 2, startAngle: 120, endAngle: 240, lift: 0, motionLaw: 'cv', initialDisplacement: 15
+                    });
+                    segments.push({
+                        id: 3, startAngle: 240, endAngle: 360, lift: -15, motionLaw: 'cycloidal', initialDisplacement: 15
+                    });
+                    break;
+                case 'simple':
+                    document.getElementById('baseRadius').value = 25;
+                    segments.push({
+                        id: 1, startAngle: 0, endAngle: 180, lift: 10, motionLaw: 'sh', initialDisplacement: 0
+                    });
+                    segments.push({
+                        id: 2, startAngle: 180, endAngle: 360, lift: -10, motionLaw: 'sh', initialDisplacement: 10
+                    });
+                    break;
+            }
+
+            updateCam();
+        }
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', () => {
+            loadPreset('valve');
+        });
+
+        // Handle animation speed change
+        document.getElementById('animationSpeed').addEventListener('input', (e) => {
+            document.getElementById('speedLabel').textContent = parseFloat(e.target.value).toFixed(1) + 'x';
+        });
+    </script>
+</body>
+</html>

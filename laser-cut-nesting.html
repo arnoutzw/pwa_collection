@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Production-grade laser cut nesting PWA for optimizing sheet layout">
+    <meta name="theme-color" content="#09090b">
+    <title>Laser Cut Nesting Tool</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        :root {
+            --bg-page: #09090b;
+            --bg-card: #18181b;
+            --bg-input: #27272a;
+            --border-color: #3f3f46;
+            --accent: #f59e0b;
+            --text-primary: #f4f4f5;
+            --text-secondary: #a1a1aa;
+        }
+        
+        html, body {
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: var(--bg-page);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+        
+        .terminal-dots::before {
+            content: '● ● ●';
+            display: inline-block;
+            letter-spacing: 4px;
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: bold;
+        }
+        
+        canvas {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: grab;
+        }
+        
+        canvas:active {
+            cursor: grabbing;
+        }
+        
+        .part-color {
+            stroke-width: 2;
+            stroke: var(--border-color);
+        }
+        
+        .grid-line {
+            stroke: var(--border-color);
+            stroke-width: 0.5;
+            opacity: 0.3;
+        }
+        
+        input[type="number"], input[type="text"], input[type="color"], select, textarea {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+        }
+        
+        input[type="color"] {
+            padding: 4px;
+            height: 40px;
+        }
+        
+        input[type="number"]:focus, input[type="text"]:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.1);
+        }
+        
+        button {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background-color: var(--accent);
+            color: var(--bg-page);
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .btn-primary:hover {
+            background-color: #f59e0b;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+        
+        .btn-secondary {
+            background-color: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .btn-secondary:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .card:hover {
+            border-color: var(--accent);
+        }
+        
+        .stat-box {
+            background-color: rgba(245, 158, 11, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 12px;
+            margin-top: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .tab-button {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background-color: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            margin-right: 8px;
+        }
+        
+        .tab-button.active {
+            background-color: var(--accent);
+            color: var(--bg-page);
+            border-color: var(--accent);
+        }
+        
+        .tab-button:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        
+        .tooltip {
+            position: absolute;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            pointer-events: none;
+            z-index: 1000;
+            white-space: nowrap;
+        }
+        
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        
+        th {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            text-align: left;
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        td {
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            color: var(--text-primary);
+        }
+        
+        tr:hover {
+            background-color: rgba(245, 158, 11, 0.05);
+        }
+        
+        .progress-bar {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            height: 8px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            background: linear-gradient(90deg, var(--accent), #fbbf24);
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div id="app" class="min-h-screen">
+        <!-- Header -->
+        <header class="border-b border-zinc-700 sticky top-0 z-100 bg-zinc-950">
+            <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="terminal-dots"></div>
+                        <div>
+                            <h1 class="font-mono font-bold text-amber-500 text-xl">LASER CUT NESTING</h1>
+                            <p class="text-zinc-400 text-xs">PWA v1.0 - Production Sheet Optimization</p>
+                        </div>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button id="exportSvgBtn" class="btn-secondary text-xs">Export SVG</button>
+                        <button id="exportDxfBtn" class="btn-secondary text-xs">Export DXF</button>
+                        <button id="exportCsvBtn" class="btn-secondary text-xs">Export CSV</button>
+                        <button id="printBtn" class="btn-secondary text-xs">Print</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+        
+        <main class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+            <!-- Main Grid Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                
+                <!-- Left Panel: Configuration -->
+                <div class="lg:col-span-1 space-y-4">
+                    
+                    <!-- Sheet Setup Card -->
+                    <div class="card">
+                        <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">SHEET SETUP</h2>
+                        
+                        <div class="space-y-3 mb-4">
+                            <label class="block text-xs text-zinc-400">Sheet Preset</label>
+                            <select id="sheetPreset" class="w-full text-xs">
+                                <option value="custom">Custom</option>
+                                <option value="24x48">24" x 48"</option>
+                                <option value="48x96">48" x 96"</option>
+                                <option value="a4">A4 (210 x 297mm)</option>
+                                <option value="a3">A3 (297 x 420mm)</option>
+                            </select>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-3 mb-4">
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Width</label>
+                                <input type="number" id="sheetWidth" value="24" min="1" max="1000" class="w-full text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Height</label>
+                                <input type="number" id="sheetHeight" value="48" min="1" max="1000" class="w-full text-xs">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-3 mb-4">
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Kerf (mm)</label>
+                                <input type="number" id="kerf" value="2" min="0" max="10" step="0.1" class="w-full text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Margin (mm)</label>
+                                <input type="number" id="margin" value="5" min="0" max="50" step="0.5" class="w-full text-xs">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Material</label>
+                                <input type="text" id="material" value="Plywood" placeholder="Material type" class="w-full text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-zinc-400 mb-1">Thickness (mm)</label>
+                                <input type="number" id="thickness" value="3" min="0.1" max="50" step="0.1" class="w-full text-xs">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Nesting Algorithm Card -->
+                    <div class="card">
+                        <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">ALGORITHM</h2>
+                        
+                        <div class="space-y-3 mb-4">
+                            <label class="block text-xs text-zinc-400">Strategy</label>
+                            <select id="nestingStrategy" class="w-full text-xs">
+                                <option value="bottomLeft">Bottom-Left Fill</option>
+                                <option value="bestFit">Best-Fit Decreasing</option>
+                                <option value="guillotine">Guillotine Cut</option>
+                            </select>
+                        </div>
+                        
+                        <div class="flex items-center space-x-2 mb-4">
+                            <input type="checkbox" id="allowRotation" checked>
+                            <label for="allowRotation" class="text-xs text-zinc-300">Allow 90 Rotations</label>
+                        </div>
+                        
+                        <div class="flex items-center space-x-2 mb-4">
+                            <input type="checkbox" id="gridSnap">
+                            <label for="gridSnap" class="text-xs text-zinc-300">Snap to Grid</label>
+                        </div>
+                        
+                        <button id="nestBtn" class="btn-primary w-full text-xs font-bold">RUN NESTING</button>
+                    </div>
+                    
+                    <!-- Canvas Controls Card -->
+                    <div class="card">
+                        <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">CANVAS</h2>
+                        
+                        <div class="flex items-center space-x-2 mb-4">
+                            <input type="checkbox" id="showGrid">
+                            <label for="showGrid" class="text-xs text-zinc-300">Show Grid</label>
+                        </div>
+                        
+                        <div class="flex items-center space-x-2 mb-4">
+                            <input type="checkbox" id="showLabels" checked>
+                            <label for="showLabels" class="text-xs text-zinc-300">Show Labels</label>
+                        </div>
+                        
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-xs text-zinc-400">Zoom</label>
+                                <span class="text-xs text-amber-500 font-mono font-bold" id="zoomLevel">100%</span>
+                            </div>
+                            <input type="range" id="zoomSlider" min="25" max="400" value="100" class="w-full">
+                        </div>
+                        
+                        <button id="resetViewBtn" class="btn-secondary w-full text-xs mt-4">Reset View</button>
+                    </div>
+                    
+                </div>
+                
+                <!-- Middle Panel: Canvas -->
+                <div class="lg:col-span-2">
+                    <div class="card p-0 overflow-hidden flex flex-col h-full" style="min-height: 600px;">
+                        <div class="p-4 border-b border-zinc-700">
+                            <h2 class="font-mono font-bold text-amber-500 text-sm">NESTING CANVAS</h2>
+                            <div class="flex space-x-2 mt-3" id="sheetTabs"></div>
+                        </div>
+                        <div class="flex-1 overflow-auto p-4">
+                            <canvas id="nestingCanvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Right Panel: Parts & Stats -->
+                <div class="lg:col-span-1 space-y-4">
+                    
+                    <!-- Statistics Card -->
+                    <div class="card">
+                        <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">STATISTICS</h2>
+                        
+                        <div class="space-y-3">
+                            <div class="stat-box">
+                                <div class="stat-label">Utilization</div>
+                                <div class="stat-value" id="utilization">0%</div>
+                                <div class="progress-bar mt-2">
+                                    <div class="progress-fill" id="utilizationBar" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="stat-box">
+                                <div class="stat-label">Waste</div>
+                                <div class="stat-value" id="waste">0%</div>
+                            </div>
+                            
+                            <div class="stat-box">
+                                <div class="stat-label">Parts Placed</div>
+                                <div class="stat-value" id="partsPlaced">0/0</div>
+                            </div>
+                            
+                            <div class="stat-box">
+                                <div class="stat-label">Sheets Required</div>
+                                <div class="stat-value" id="sheetsRequired">1</div>
+                            </div>
+                            
+                            <div class="stat-box">
+                                <div class="stat-label">Cut Length</div>
+                                <div class="stat-value text-lg" id="cutLength">0 mm</div>
+                            </div>
+                            
+                            <div class="stat-box">
+                                <div class="stat-label">Est. Cut Time</div>
+                                <div class="stat-value text-lg" id="cutTime">0 min</div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 space-y-2">
+                            <label class="block text-xs text-zinc-400">Cut Speed (mm/s)</label>
+                            <input type="number" id="cutSpeed" value="50" min="1" max="1000" class="w-full text-xs">
+                        </div>
+                    </div>
+                    
+                    <!-- Parts Library Card -->
+                    <div class="card max-h-96 overflow-y-auto">
+                        <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">PARTS LIBRARY</h2>
+                        
+                        <button id="addPartBtn" class="btn-primary w-full text-xs mb-4">ADD PART</button>
+                        
+                        <button id="loadPresetBtn" class="btn-secondary w-full text-xs mb-4">Load Preset</button>
+                        
+                        <div id="partsList" class="space-y-2">
+                        </div>
+                    </div>
+                    
+                </div>
+                
+            </div>
+            
+            <!-- Part Details Table -->
+            <div class="card mt-6">
+                <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">PART BREAKDOWN</h2>
+                <div class="overflow-x-auto">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Part Name</th>
+                                <th>Type</th>
+                                <th>Qty</th>
+                                <th>Perimeter</th>
+                                <th>Area</th>
+                                <th>Color</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="partsTable">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Part Modal -->
+    <div id="partModal" class="modal">
+        <div class="modal-content">
+            <h2 class="font-mono font-bold text-amber-500 mb-4 text-lg">Add Part</h2>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-2">Part Name</label>
+                    <input type="text" id="partName" placeholder="e.g., Side Panel" class="w-full text-xs">
+                </div>
+                
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-2">Shape Type</label>
+                    <select id="shapeType" class="w-full text-xs">
+                        <option value="rectangle">Rectangle</option>
+                        <option value="circle">Circle</option>
+                        <option value="polygon">Regular Polygon</option>
+                        <option value="lshape">L-Shape</option>
+                        <option value="tshape">T-Shape</option>
+                    </select>
+                </div>
+                
+                <div id="shapeParams" class="space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-zinc-400 mb-1">Width</label>
+                            <input type="number" id="paramW" value="10" min="0.1" step="0.1" class="w-full text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-zinc-400 mb-1">Height</label>
+                            <input type="number" id="paramH" value="10" min="0.1" step="0.1" class="w-full text-xs">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-zinc-400 mb-1">Quantity</label>
+                        <input type="number" id="partQty" value="1" min="1" class="w-full text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-zinc-400 mb-1">Color</label>
+                        <input type="color" id="partColor" value="#f59e0b" class="w-full text-xs">
+                    </div>
+                </div>
+                
+                <div class="flex space-x-2 pt-4">
+                    <button id="savePart" class="btn-primary flex-1 text-xs">Add Part</button>
+                    <button id="cancelPart" class="btn-secondary flex-1 text-xs">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Preset Modal -->
+    <div id="presetModal" class="modal">
+        <div class="modal-content">
+            <h2 class="font-mono font-bold text-amber-500 mb-4 text-lg">Load Preset</h2>
+            
+            <div class="space-y-3" id="presetList">
+            </div>
+            
+            <button id="closePresetModal" class="btn-secondary w-full text-xs mt-4">Close</button>
+        </div>
+    </div>
+    
+    <script>
+        const app = {
+            sheet: {
+                width: 24,
+                height: 48,
+                margin: 5,
+                material: 'Plywood',
+                thickness: 3
+            },
+            kerf: 2,
+            nestingStrategy: 'bottomLeft',
+            allowRotation: true,
+            gridSnap: false,
+            parts: [],
+            sheets: [],
+            zoomLevel: 100,
+            panX: 0,
+            panY: 0,
+            selectedPart: null,
+            draggedPart: null,
+            showGrid: false,
+            showLabels: true,
+            cutSpeed: 50,
+            currentSheet: 0
+        };
+        
+        const presets = {
+            '24x48': { width: 24, height: 48 },
+            '48x96': { width: 48, height: 96 },
+            'a4': { width: 210, height: 297 },
+            'a3': { width: 297, height: 420 }
+        };
+        
+        const partPresets = {
+            'Enclosure Panels': [
+                { name: 'Side Panel', type: 'rectangle', w: 10, h: 20, qty: 2, color: '#fbbf24' },
+                { name: 'Front Panel', type: 'rectangle', w: 15, h: 20, qty: 1, color: '#f59e0b' },
+                { name: 'Back Panel', type: 'rectangle', w: 15, h: 20, qty: 1, color: '#d97706' },
+                { name: 'Top Panel', type: 'rectangle', w: 15, h: 10, qty: 1, color: '#ca8a04' },
+                { name: 'Bottom Panel', type: 'rectangle', w: 15, h: 10, qty: 1, color: '#b45309' }
+            ],
+            'Gear Blanks': [
+                { name: 'Large Gear', type: 'circle', d: 8, qty: 2, color: '#059669' },
+                { name: 'Medium Gear', type: 'circle', d: 5, qty: 3, color: '#10b981' },
+                { name: 'Hexagon Spacer', type: 'polygon', sides: 6, size: 3, qty: 4, color: '#34d399' }
+            ],
+            'Bracket Set': [
+                { name: 'L-Bracket', type: 'lshape', w: 8, h: 8, thickness: 1, qty: 4, color: '#3b82f6' },
+                { name: 'Corner Brace', type: 'rectangle', w: 5, h: 5, qty: 4, color: '#60a5fa' },
+                { name: 'Support Rail', type: 'rectangle', w: 12, h: 2, qty: 2, color: '#93c5fd' }
+            ]
+        };
+        
+        class Shape {
+            constructor(type, params = {}) {
+                this.type = type;
+                this.params = params;
+                this.x = params.x || 0;
+                this.y = params.y || 0;
+                this.rotation = params.rotation || 0;
+            }
+            
+            getPoints() {
+                switch (this.type) {
+                    case 'rectangle':
+                        return [
+                            { x: 0, y: 0 },
+                            { x: this.params.w, y: 0 },
+                            { x: this.params.w, y: this.params.h },
+                            { x: 0, y: this.params.h }
+                        ];
+                    
+                    case 'circle':
+                        const r = this.params.d / 2;
+                        const points = [];
+                        for (let i = 0; i < 32; i++) {
+                            const angle = (i / 32) * 2 * Math.PI;
+                            points.push({
+                                x: r + r * Math.cos(angle),
+                                y: r + r * Math.sin(angle)
+                            });
+                        }
+                        return points;
+                    
+                    case 'polygon':
+                        const sides = this.params.sides || 6;
+                        const size = this.params.size || 3;
+                        const polygonPoints = [];
+                        for (let i = 0; i < sides; i++) {
+                            const angle = (i / sides) * 2 * Math.PI - Math.PI / 2;
+                            polygonPoints.push({
+                                x: size + size * Math.cos(angle),
+                                y: size + size * Math.sin(angle)
+                            });
+                        }
+                        return polygonPoints;
+                    
+                    case 'lshape':
+                        const lw = this.params.w || 5;
+                        const lh = this.params.h || 5;
+                        const lt = this.params.thickness || 1;
+                        return [
+                            { x: 0, y: 0 },
+                            { x: lt, y: 0 },
+                            { x: lt, y: lh - lt },
+                            { x: lw, y: lh - lt },
+                            { x: lw, y: lh },
+                            { x: 0, y: lh }
+                        ];
+                    
+                    case 'tshape':
+                        const tw = this.params.w || 5;
+                        const th = this.params.h || 5;
+                        const tt = this.params.thickness || 1;
+                        const stem = tw / 2;
+                        return [
+                            { x: stem - tt / 2, y: 0 },
+                            { x: stem + tt / 2, y: 0 },
+                            { x: stem + tt / 2, y: th - tt },
+                            { x: tw, y: th - tt },
+                            { x: tw, y: th },
+                            { x: 0, y: th },
+                            { x: 0, y: th - tt },
+                            { x: stem - tt / 2, y: th - tt }
+                        ];
+                    
+                    default:
+                        return [];
+                }
+            }
+            
+            getRotatedPoints() {
+                const points = this.getPoints();
+                if (this.rotation === 0) return points;
+                
+                const rad = this.rotation * Math.PI / 180;
+                const cos = Math.cos(rad);
+                const sin = Math.sin(rad);
+                
+                return points.map(p => ({
+                    x: p.x * cos - p.y * sin,
+                    y: p.x * sin + p.y * cos
+                }));
+            }
+            
+            getAbsolutePoints() {
+                return this.getRotatedPoints().map(p => ({
+                    x: this.x + p.x,
+                    y: this.y + p.y
+                }));
+            }
+            
+            getBoundingBox() {
+                const points = this.getRotatedPoints();
+                if (points.length === 0) return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
+                
+                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                points.forEach(p => {
+                    minX = Math.min(minX, p.x);
+                    minY = Math.min(minY, p.y);
+                    maxX = Math.max(maxX, p.x);
+                    maxY = Math.max(maxY, p.y);
+                });
+                
+                return {
+                    minX, minY, maxX, maxY,
+                    width: maxX - minX,
+                    height: maxY - minY
+                };
+            }
+            
+            getArea() {
+                const points = this.getRotatedPoints();
+                let area = 0;
+                for (let i = 0; i < points.length; i++) {
+                    const j = (i + 1) % points.length;
+                    area += points[i].x * points[j].y;
+                    area -= points[j].x * points[i].y;
+                }
+                return Math.abs(area) / 2;
+            }
+            
+            getPerimeter() {
+                const points = this.getRotatedPoints();
+                let perimeter = 0;
+                for (let i = 0; i < points.length; i++) {
+                    const j = (i + 1) % points.length;
+                    const dx = points[j].x - points[i].x;
+                    const dy = points[j].y - points[i].y;
+                    perimeter += Math.sqrt(dx * dx + dy * dy);
+                }
+                return perimeter;
+            }
+            
+            collidesWith(other, buffer = 0) {
+                const bbox1 = this.getBoundingBox();
+                const bbox2 = other.getBoundingBox();
+                
+                const x1 = this.x + bbox1.minX - buffer;
+                const y1 = this.y + bbox1.minY - buffer;
+                const x2 = this.x + bbox1.maxX + buffer;
+                const y2 = this.y + bbox1.maxY + buffer;
+                
+                const x3 = other.x + bbox2.minX - buffer;
+                const y3 = other.y + bbox2.minY - buffer;
+                const x4 = other.x + bbox2.maxX + buffer;
+                const y4 = other.y + bbox2.maxY + buffer;
+                
+                return x1 < x4 && x2 > x3 && y1 < y4 && y2 > y3;
+            }
+            
+            isWithinBounds(sheetW, sheetH, margin) {
+                const bbox = this.getBoundingBox();
+                return (this.x + bbox.minX) >= margin &&
+                       (this.x + bbox.maxX) <= (sheetW - margin) &&
+                       (this.y + bbox.minY) >= margin &&
+                       (this.y + bbox.maxY) <= (sheetH - margin);
+            }
+        }
+        
+        function nestParts() {
+            if (app.parts.length === 0) {
+                alert('No parts to nest!');
+                return;
+            }
+            
+            app.sheets = [];
+            const sheetW = app.sheet.width;
+            const sheetH = app.sheet.height;
+            const margin = app.sheet.margin;
+            const kerf = app.kerf;
+            
+            let partsToNest = [];
+            app.parts.forEach(part => {
+                for (let i = 0; i < part.qty; i++) {
+                    partsToNest.push({
+                        ...part,
+                        id: part.id + '_' + i,
+                        instanceQty: 1
+                    });
+                }
+            });
+            
+            partsToNest.sort((a, b) => {
+                const shapeA = new Shape(a.type, a.params);
+                const shapeB = new Shape(b.type, b.params);
+                return shapeB.getArea() - shapeA.getArea();
+            });
+            
+            let currentSheet = { parts: [] };
+            
+            for (const partTemplate of partsToNest) {
+                let placed = false;
+                let bestPosition = null;
+                let bestRotation = 0;
+                
+                const rotations = app.allowRotation ? [0, 90, 180, 270] : [0];
+                
+                for (const rotation of rotations) {
+                    const shape = new Shape(partTemplate.type, { ...partTemplate.params, rotation });
+                    let x = margin, y = margin;
+                    
+                    while (y + shape.getBoundingBox().height + margin <= sheetH) {
+                        shape.x = x;
+                        shape.y = y;
+                        
+                        if (shape.isWithinBounds(sheetW, sheetH, margin)) {
+                            let collides = false;
+                            for (const existingPart of currentSheet.parts) {
+                                if (shape.collidesWith(existingPart.shape, kerf)) {
+                                    collides = true;
+                                    break;
+                                }
+                            }
+                            
+                            if (!collides) {
+                                bestPosition = { x, y };
+                                bestRotation = rotation;
+                                placed = true;
+                                break;
+                            }
+                        }
+                        
+                        x += 1;
+                        if (x + shape.getBoundingBox().width + margin > sheetW) {
+                            x = margin;
+                            y += 1;
+                        }
+                    }
+                    
+                    if (placed) break;
+                }
+                
+                if (bestPosition) {
+                    const shape = new Shape(partTemplate.type, { ...partTemplate.params, rotation: bestRotation });
+                    shape.x = bestPosition.x;
+                    shape.y = bestPosition.y;
+                    
+                    currentSheet.parts.push({
+                        ...partTemplate,
+                        shape,
+                        rotation: bestRotation,
+                        x: bestPosition.x,
+                        y: bestPosition.y
+                    });
+                } else {
+                    if (currentSheet.parts.length > 0) {
+                        app.sheets.push(currentSheet);
+                        currentSheet = { parts: [] };
+                    }
+                    
+                    const shape = new Shape(partTemplate.type, { ...partTemplate.params, rotation: 0 });
+                    shape.x = margin;
+                    shape.y = margin;
+                    
+                    currentSheet.parts.push({
+                        ...partTemplate,
+                        shape,
+                        rotation: 0,
+                        x: margin,
+                        y: margin
+                    });
+                }
+            }
+            
+            if (currentSheet.parts.length > 0) {
+                app.sheets.push(currentSheet);
+            }
+            
+            app.currentSheet = 0;
+            updateUI();
+            renderCanvas();
+        }
+        
+        const canvas = document.getElementById('nestingCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth - 16;
+            canvas.height = container.clientHeight - 16;
+            renderCanvas();
+        }
+        
+        function renderCanvas() {
+            resizeCanvas();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (app.sheets.length === 0) {
+                ctx.fillStyle = '#a1a1aa';
+                ctx.font = '14px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.fillText('No parts nested. Add parts and run nesting.', canvas.width / 2, canvas.height / 2);
+                return;
+            }
+            
+            const sheet = app.sheets[app.currentSheet];
+            const sheetW = app.sheet.width;
+            const sheetH = app.sheet.height;
+            
+            const margin = 40;
+            const maxW = canvas.width - margin * 2;
+            const maxH = canvas.height - margin * 2;
+            const scaleX = maxW / sheetW;
+            const scaleY = maxH / sheetH;
+            const scale = Math.min(scaleX, scaleY) * (app.zoomLevel / 100);
+            
+            const offsetX = margin + (canvas.width - margin * 2 - sheetW * scale) / 2 + app.panX;
+            const offsetY = margin + (canvas.height - margin * 2 - sheetH * scale) / 2 + app.panY;
+            
+            ctx.fillStyle = '#27272a';
+            ctx.fillRect(offsetX, offsetY, sheetW * scale, sheetH * scale);
+            
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(offsetX, offsetY, sheetW * scale, sheetH * scale);
+            
+            if (app.showGrid) {
+                ctx.strokeStyle = '#3f3f46';
+                ctx.lineWidth = 0.5;
+                for (let i = 0; i <= sheetW; i += 5) {
+                    ctx.beginPath();
+                    ctx.moveTo(offsetX + i * scale, offsetY);
+                    ctx.lineTo(offsetX + i * scale, offsetY + sheetH * scale);
+                    ctx.stroke();
+                }
+                for (let i = 0; i <= sheetH; i += 5) {
+                    ctx.beginPath();
+                    ctx.moveTo(offsetX, offsetY + i * scale);
+                    ctx.lineTo(offsetX + sheetW * scale, offsetY + i * scale);
+                    ctx.stroke();
+                }
+            }
+            
+            ctx.strokeStyle = '#a1a1aa';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            const m = app.sheet.margin * scale;
+            ctx.strokeRect(offsetX + m, offsetY + m, sheetW * scale - m * 2, sheetH * scale - m * 2);
+            ctx.setLineDash([]);
+            
+            sheet.parts.forEach((partData, idx) => {
+                const shape = partData.shape;
+                const points = shape.getAbsolutePoints();
+                
+                if (points.length === 0) return;
+                
+                ctx.fillStyle = partData.color || '#f59e0b';
+                ctx.strokeStyle = '#3f3f46';
+                ctx.lineWidth = 2;
+                
+                ctx.beginPath();
+                ctx.moveTo(offsetX + points[0].x * scale, offsetY + points[0].y * scale);
+                for (let i = 1; i < points.length; i++) {
+                    ctx.lineTo(offsetX + points[i].x * scale, offsetY + points[i].y * scale);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                
+                if (app.showLabels) {
+                    const bbox = shape.getBoundingBox();
+                    const centerX = offsetX + (shape.x + bbox.minX + bbox.width / 2) * scale;
+                    const centerY = offsetY + (shape.y + bbox.minY + bbox.height / 2) * scale;
+                    
+                    ctx.fillStyle = '#09090b';
+                    ctx.font = 'bold 12px JetBrains Mono';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(partData.name || 'P' + idx, centerX, centerY);
+                }
+                
+                if (app.selectedPart === idx) {
+                    ctx.strokeStyle = '#10b981';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                }
+            });
+            
+            ctx.fillStyle = '#a1a1aa';
+            ctx.font = '12px JetBrains Mono';
+            ctx.textAlign = 'left';
+            ctx.fillText('Sheet ' + (app.currentSheet + 1) + ' of ' + app.sheets.length, 10, 20);
+            ctx.fillText('Scroll to zoom, Drag to pan', 10, 35);
+        }
+        
+        document.getElementById('sheetPreset').addEventListener('change', (e) => {
+            if (e.target.value !== 'custom' && presets[e.target.value]) {
+                const p = presets[e.target.value];
+                app.sheet.width = p.width;
+                app.sheet.height = p.height;
+                document.getElementById('sheetWidth').value = p.width;
+                document.getElementById('sheetHeight').value = p.height;
+                renderCanvas();
+            }
+        });
+        
+        document.getElementById('sheetWidth').addEventListener('change', (e) => {
+            app.sheet.width = parseFloat(e.target.value);
+            renderCanvas();
+        });
+        
+        document.getElementById('sheetHeight').addEventListener('change', (e) => {
+            app.sheet.height = parseFloat(e.target.value);
+            renderCanvas();
+        });
+        
+        document.getElementById('kerf').addEventListener('change', (e) => {
+            app.kerf = parseFloat(e.target.value);
+        });
+        
+        document.getElementById('margin').addEventListener('change', (e) => {
+            app.sheet.margin = parseFloat(e.target.value);
+            renderCanvas();
+        });
+        
+        document.getElementById('material').addEventListener('change', (e) => {
+            app.sheet.material = e.target.value;
+        });
+        
+        document.getElementById('thickness').addEventListener('change', (e) => {
+            app.sheet.thickness = parseFloat(e.target.value);
+        });
+        
+        document.getElementById('nestingStrategy').addEventListener('change', (e) => {
+            app.nestingStrategy = e.target.value;
+        });
+        
+        document.getElementById('allowRotation').addEventListener('change', (e) => {
+            app.allowRotation = e.target.checked;
+        });
+        
+        document.getElementById('gridSnap').addEventListener('change', (e) => {
+            app.gridSnap = e.target.checked;
+        });
+        
+        document.getElementById('showGrid').addEventListener('change', (e) => {
+            app.showGrid = e.target.checked;
+            renderCanvas();
+        });
+        
+        document.getElementById('showLabels').addEventListener('change', (e) => {
+            app.showLabels = e.target.checked;
+            renderCanvas();
+        });
+        
+        document.getElementById('nestBtn').addEventListener('click', nestParts);
+        
+        document.getElementById('resetViewBtn').addEventListener('click', () => {
+            app.panX = 0;
+            app.panY = 0;
+            app.zoomLevel = 100;
+            document.getElementById('zoomSlider').value = 100;
+            renderCanvas();
+        });
+        
+        document.getElementById('zoomSlider').addEventListener('input', (e) => {
+            app.zoomLevel = parseInt(e.target.value);
+            document.getElementById('zoomLevel').textContent = e.target.value + '%';
+            renderCanvas();
+        });
+        
+        document.getElementById('cutSpeed').addEventListener('change', (e) => {
+            app.cutSpeed = parseFloat(e.target.value);
+            updateStatistics();
+        });
+        
+        let lastX = 0, lastY = 0;
+        canvas.addEventListener('mousedown', (e) => {
+            lastX = e.clientX;
+            lastY = e.clientY;
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (e.buttons === 1) {
+                app.panX += e.clientX - lastX;
+                app.panY += e.clientY - lastY;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                renderCanvas();
+            }
+        });
+        
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? -10 : 10;
+            app.zoomLevel = Math.max(25, Math.min(400, app.zoomLevel + delta));
+            document.getElementById('zoomSlider').value = app.zoomLevel;
+            document.getElementById('zoomLevel').textContent = app.zoomLevel + '%';
+            renderCanvas();
+        });
+        
+        document.getElementById('addPartBtn').addEventListener('click', () => {
+            document.getElementById('partModal').classList.add('active');
+        });
+        
+        document.getElementById('savePart').addEventListener('click', () => {
+            const name = document.getElementById('partName').value || 'Unnamed Part';
+            const type = document.getElementById('shapeType').value;
+            const w = parseFloat(document.getElementById('paramW').value);
+            const h = parseFloat(document.getElementById('paramH').value);
+            const qty = parseInt(document.getElementById('partQty').value);
+            const color = document.getElementById('partColor').value;
+            
+            app.parts.push({
+                id: 'part_' + Date.now(),
+                name,
+                type,
+                params: { w, h },
+                qty,
+                color
+            });
+            
+            document.getElementById('partModal').classList.remove('active');
+            updateUI();
+            renderCanvas();
+        });
+        
+        document.getElementById('cancelPart').addEventListener('click', () => {
+            document.getElementById('partModal').classList.remove('active');
+        });
+        
+        document.getElementById('shapeType').addEventListener('change', (e) => {
+            const type = e.target.value;
+            const container = document.getElementById('shapeParams');
+            
+            let html = '';
+            if (type === 'rectangle') {
+                html = '<div class="grid grid-cols-2 gap-3"><div><label class="block text-xs text-zinc-400 mb-1">Width</label><input type="number" id="paramW" value="10" min="0.1" step="0.1" class="w-full text-xs"></div><div><label class="block text-xs text-zinc-400 mb-1">Height</label><input type="number" id="paramH" value="10" min="0.1" step="0.1" class="w-full text-xs"></div></div>';
+            } else if (type === 'circle') {
+                html = '<div><label class="block text-xs text-zinc-400 mb-2">Diameter</label><input type="number" id="paramW" value="5" min="0.1" step="0.1" class="w-full text-xs"></div>';
+            } else if (type === 'polygon') {
+                html = '<div class="grid grid-cols-2 gap-3"><div><label class="block text-xs text-zinc-400 mb-1">Sides</label><input type="number" id="paramW" value="6" min="3" max="12" class="w-full text-xs"></div><div><label class="block text-xs text-zinc-400 mb-1">Size</label><input type="number" id="paramH" value="5" min="0.1" step="0.1" class="w-full text-xs"></div></div>';
+            } else if (type === 'lshape') {
+                html = '<div class="grid grid-cols-2 gap-3"><div><label class="block text-xs text-zinc-400 mb-1">Width</label><input type="number" id="paramW" value="10" min="0.1" step="0.1" class="w-full text-xs"></div><div><label class="block text-xs text-zinc-400 mb-1">Height</label><input type="number" id="paramH" value="10" min="0.1" step="0.1" class="w-full text-xs"></div></div>';
+            } else if (type === 'tshape') {
+                html = '<div class="grid grid-cols-2 gap-3"><div><label class="block text-xs text-zinc-400 mb-1">Width</label><input type="number" id="paramW" value="10" min="0.1" step="0.1" class="w-full text-xs"></div><div><label class="block text-xs text-zinc-400 mb-1">Height</label><input type="number" id="paramH" value="10" min="0.1" step="0.1" class="w-full text-xs"></div></div>';
+            }
+            
+            container.innerHTML = html;
+        });
+        
+        document.getElementById('loadPresetBtn').addEventListener('click', () => {
+            const container = document.getElementById('presetList');
+            let html = '';
+            for (const name in partPresets) {
+                html += '<button class="btn-secondary w-full text-xs text-left" onclick="loadPartPreset(\'' + name + '\')">' + name + '</button>';
+            }
+            container.innerHTML = html;
+            document.getElementById('presetModal').classList.add('active');
+        });
+        
+        document.getElementById('closePresetModal').addEventListener('click', () => {
+            document.getElementById('presetModal').classList.remove('active');
+        });
+        
+        function loadPartPreset(presetName) {
+            const preset = partPresets[presetName];
+            if (!preset) return;
+            
+            preset.forEach(partDef => {
+                const shapeParams = { w: partDef.w || 0, h: partDef.h || 0, d: partDef.d, sides: partDef.sides, size: partDef.size };
+                
+                app.parts.push({
+                    id: 'part_' + Date.now() + Math.random(),
+                    name: partDef.name,
+                    type: partDef.type,
+                    params: shapeParams,
+                    qty: partDef.qty,
+                    color: partDef.color
+                });
+            });
+            
+            document.getElementById('presetModal').classList.remove('active');
+            updateUI();
+        }
+        
+        function updateUI() {
+            updatePartsList();
+            updatePartsTable();
+            updateStatistics();
+            updateSheetTabs();
+        }
+        
+        function updatePartsList() {
+            const container = document.getElementById('partsList');
+            let html = '';
+            app.parts.forEach((part, idx) => {
+                html += '<div class="p-3 rounded-lg border border-zinc-700 bg-zinc-950">';
+                html += '<div class="flex justify-between items-start">';
+                html += '<div class="flex-1">';
+                html += '<p class="font-mono font-bold text-sm text-zinc-100">' + part.name + '</p>';
+                html += '<p class="text-xs text-zinc-400">' + part.type + ' x ' + part.qty + '</p>';
+                html += '</div>';
+                html += '<div style="width: 20px; height: 20px; background-color: ' + part.color + '; border-radius: 4px;"></div>';
+                html += '</div>';
+                html += '<button onclick="removePart(' + idx + ')" class="btn-secondary w-full text-xs mt-2">Remove</button>';
+                html += '</div>';
+            });
+            container.innerHTML = html;
+        }
+        
+        function removePart(idx) {
+            app.parts.splice(idx, 1);
+            updateUI();
+            renderCanvas();
+        }
+        
+        function updatePartsTable() {
+            const tbody = document.getElementById('partsTable');
+            let html = '';
+            app.parts.forEach((part, idx) => {
+                const shape = new Shape(part.type, part.params);
+                const perimeter = shape.getPerimeter();
+                const area = shape.getArea();
+                
+                html += '<tr>';
+                html += '<td><span class="font-mono font-bold">' + part.name + '</span></td>';
+                html += '<td><span class="text-xs text-zinc-400">' + part.type + '</span></td>';
+                html += '<td><span class="font-mono">' + part.qty + '</span></td>';
+                html += '<td><span class="font-mono text-amber-500">' + perimeter.toFixed(1) + ' mm</span></td>';
+                html += '<td><span class="font-mono text-amber-500">' + area.toFixed(1) + ' mm</span></td>';
+                html += '<td><div style="width: 24px; height: 24px; background-color: ' + part.color + '; border-radius: 4px;"></div></td>';
+                html += '<td><button onclick="removePart(' + idx + ')" class="btn-secondary text-xs">Delete</button></td>';
+                html += '</tr>';
+            });
+            tbody.innerHTML = html;
+        }
+        
+        function updateStatistics() {
+            const sheetArea = app.sheet.width * app.sheet.height;
+            let totalArea = 0;
+            let totalPerimeter = 0;
+            let totalQty = 0;
+            
+            app.parts.forEach(part => {
+                const shape = new Shape(part.type, part.params);
+                totalArea += shape.getArea() * part.qty;
+                totalPerimeter += shape.getPerimeter() * part.qty;
+                totalQty += part.qty;
+            });
+            
+            let placedQty = 0;
+            app.sheets.forEach(sheet => {
+                placedQty += sheet.parts.length;
+            });
+            
+            const utilization = (totalArea / sheetArea * 100).toFixed(1);
+            const waste = (100 - utilization).toFixed(1);
+            const sheetsNeeded = app.sheets.length || 1;
+            const cutTime = (totalPerimeter / (app.cutSpeed * 60)).toFixed(1);
+            
+            document.getElementById('utilization').textContent = utilization + '%';
+            document.getElementById('utilizationBar').style.width = utilization + '%';
+            document.getElementById('waste').textContent = waste + '%';
+            document.getElementById('partsPlaced').textContent = placedQty + '/' + totalQty;
+            document.getElementById('sheetsRequired').textContent = sheetsNeeded;
+            document.getElementById('cutLength').textContent = Math.round(totalPerimeter) + ' mm';
+            document.getElementById('cutTime').textContent = cutTime + ' min';
+        }
+        
+        function updateSheetTabs() {
+            const container = document.getElementById('sheetTabs');
+            if (app.sheets.length === 0) {
+                container.innerHTML = '<p class="text-xs text-zinc-400">No sheets nested</p>';
+                return;
+            }
+            
+            let html = '';
+            app.sheets.forEach((sheet, idx) => {
+                const activeClass = idx === app.currentSheet ? 'active' : '';
+                html += '<button class="tab-button ' + activeClass + '" onclick="selectSheet(' + idx + ')">Sheet ' + (idx + 1) + ' (' + sheet.parts.length + ' parts)</button>';
+            });
+            container.innerHTML = html;
+        }
+        
+        function selectSheet(idx) {
+            app.currentSheet = idx;
+            updateSheetTabs();
+            renderCanvas();
+        }
+        
+        document.getElementById('exportSvgBtn').addEventListener('click', () => {
+            if (app.sheets.length === 0) {
+                alert('No parts nested. Run nesting first.');
+                return;
+            }
+            
+            let svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + (app.sheet.width * 10) + '" height="' + (app.sheet.height * 10) + '">\n';
+            svg += '<rect width="' + (app.sheet.width * 10) + '" height="' + (app.sheet.height * 10) + '" fill="white" stroke="black" stroke-width="2"/>\n';
+            
+            app.sheets.forEach((sheet, sheetIdx) => {
+                sheet.parts.forEach((part, idx) => {
+                    const shape = part.shape;
+                    const points = shape.getAbsolutePoints();
+                    
+                    const svgPoints = points.map(p => (p.x * 10) + ',' + (p.y * 10)).join(' ');
+                    svg += '<polygon points="' + svgPoints + '" fill="' + part.color + '" stroke="black" stroke-width="1" opacity="0.8"/>\n';
+                    
+                    const bbox = shape.getBoundingBox();
+                    const cx = (shape.x + bbox.minX + bbox.width / 2) * 10;
+                    const cy = (shape.y + bbox.minY + bbox.height / 2) * 10;
+                    svg += '<text x="' + cx + '" y="' + cy + '" text-anchor="middle" font-family="monospace" font-size="8" fill="black">' + part.name + '</text>\n';
+                });
+            });
+            
+            svg += '</svg>';
+            
+            downloadFile(svg, 'laser-cut-nesting.svg', 'image/svg+xml');
+        });
+        
+        document.getElementById('exportDxfBtn').addEventListener('click', () => {
+            if (app.sheets.length === 0) {
+                alert('No parts nested. Run nesting first.');
+                return;
+            }
+            
+            let dxf = '  0\nSECTION\n  2\nENTITIES\n';
+            
+            let entityId = 0;
+            app.sheets.forEach((sheet) => {
+                sheet.parts.forEach((part) => {
+                    const shape = part.shape;
+                    const points = shape.getAbsolutePoints();
+                    
+                    dxf += '  0\nLWPOLYLINE\n  5\n' + entityId.toString(16) + '\n100\nAcDbEntity\n100\nAcDbLwpolyline\n 90\n' + points.length + '\n';
+                    entityId++;
+                    
+                    points.forEach(p => {
+                        dxf += ' 10\n' + p.x.toFixed(3) + '\n 20\n' + p.y.toFixed(3) + '\n';
+                    });
+                });
+            });
+            
+            dxf += '  0\nENDSEC\n  0\nEOF\n';
+            
+            downloadFile(dxf, 'laser-cut-nesting.dxf', 'text/plain');
+        });
+        
+        document.getElementById('exportCsvBtn').addEventListener('click', () => {
+            let csv = 'Part Name,Type,Quantity,Perimeter (mm),Area (mm2),Color\n';
+            
+            app.parts.forEach(part => {
+                const shape = new Shape(part.type, part.params);
+                const perimeter = shape.getPerimeter();
+                const area = shape.getArea();
+                csv += '"' + part.name + '","' + part.type + '",' + part.qty + ',' + perimeter.toFixed(1) + ',' + area.toFixed(1) + ',"' + part.color + '"\n';
+            });
+            
+            downloadFile(csv, 'laser-cut-parts.csv', 'text/csv');
+        });
+        
+        document.getElementById('printBtn').addEventListener('click', () => {
+            window.print();
+        });
+        
+        function downloadFile(content, filename, type) {
+            const blob = new Blob([content], { type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+        
+        window.addEventListener('resize', renderCanvas);
+        renderCanvas();
+        updateUI();
+    </script>
+</body>
+</html>

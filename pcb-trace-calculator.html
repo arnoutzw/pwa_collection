@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Professional PCB Trace Calculator - IPC-2141 Impedance, IPC-2221 Current Capacity, Via Thermal Relief">
+    <meta name="theme-color" content="#18181b">
+    <title>PCB Trace Calculator</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    },
+                    colors: {
+                        zinc: {
+                            50: '#fafafa',
+                            100: '#f4f4f5',
+                            200: '#e4e4e7',
+                            300: '#d4d4d8',
+                            400: '#a1a1aa',
+                            500: '#71717a',
+                            600: '#52525b',
+                            700: '#3f3f46',
+                            800: '#27272a',
+                            900: '#18181b',
+                            950: '#09090b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Manifest for PWA -->
+    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiUENUIFRyYWNlIENhbGN1bGF0b3IiLCJzaG9ydF9uYW1lIjoiUENUIENhbGMiLCJkZXNjcmlwdGlvbiI6IlByb2Zlc3Npb25hbCBQQ0IgVHJhY2UgQ2FsY3VsYXRvciIsInN0YXJ0X3VybCI6Ii8iLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsImJhY2tncm91bmRfY29sb3IiOiIjMDkwOTBiIiwidGhlbWVfY29sb3IiOiIjZmY5ZjAwIn0=">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html, body {
+            height: 100%;
+            background-color: #09090b;
+            color: #f4f4f5;
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+        
+        /* Firefox scrollbar */
+        * {
+            scrollbar-color: #3f3f46 #18181b;
+            scrollbar-width: thin;
+        }
+        
+        .terminal-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .terminal-dot.red { background-color: #ef4444; }
+        .terminal-dot.yellow { background-color: #eab308; }
+        .terminal-dot.green { background-color: #22c55e; }
+        
+        .tab-button {
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        
+        .tab-button.active {
+            border-bottom-color: #f59e0b;
+            color: #f59e0b;
+        }
+        
+        .card-result {
+            transition: all 0.3s ease;
+        }
+        
+        .card-result.good {
+            border-color: #22c55e;
+        }
+        
+        .card-result.warning {
+            border-color: #f59e0b;
+        }
+        
+        .card-result.danger {
+            border-color: #ef4444;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .status-badge.good {
+            background-color: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+        }
+        
+        .status-badge.warning {
+            background-color: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+        }
+        
+        .status-badge.danger {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+        
+        .gradient-status {
+            height: 4px;
+            border-radius: 2px;
+            margin-top: 8px;
+        }
+        
+        .gradient-status.good {
+            background: linear-gradient(90deg, #22c55e, #84cc16);
+        }
+        
+        .gradient-status.warning {
+            background: linear-gradient(90deg, #f59e0b, #ec4899);
+        }
+        
+        .gradient-status.danger {
+            background: linear-gradient(90deg, #ef4444, #dc2626);
+        }
+    </style>
+</head>
+<body class="font-sans bg-zinc-950 text-zinc-100">
+    <!-- PWA Meta -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PCB Calc">
+    
+    <div class="min-h-screen bg-zinc-950">
+        <!-- Header -->
+        <header class="border-b border-zinc-700 bg-zinc-900/50 backdrop-blur-sm sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div>
+                            <span class="terminal-dot red"></span><span class="terminal-dot yellow"></span><span class="terminal-dot green"></span>
+                        </div>
+                        <div>
+                            <h1 class="font-mono font-bold text-amber-500 text-xl">PCB Trace Calc</h1>
+                            <p class="text-zinc-400 text-xs">IPC-2141 | IPC-2221 | Professional Grade</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleSettings()" class="bg-zinc-700 hover:bg-zinc-600 text-zinc-300 text-xs font-mono px-3 py-2 rounded-lg transition-colors">
+                        ⚙️ Settings
+                    </button>
+                </div>
+            </div>
+        </header>
+        
+        <!-- Main Content -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <!-- Main Content Area -->
+                <div class="lg:col-span-3">
+                    <!-- Tabs -->
+                    <div class="flex space-x-1 border-b border-zinc-700 mb-6 overflow-x-auto pb-4">
+                        <button onclick="switchTab('impedance')" class="tab-button active px-4 py-2 font-mono text-sm text-zinc-300 whitespace-nowrap">
+                            Impedance
+                        </button>
+                        <button onclick="switchTab('current')" class="tab-button px-4 py-2 font-mono text-sm text-zinc-300 whitespace-nowrap">
+                            Current Capacity
+                        </button>
+                        <button onclick="switchTab('vias')" class="tab-button px-4 py-2 font-mono text-sm text-zinc-300 whitespace-nowrap">
+                            Via Relief
+                        </button>
+                        <button onclick="switchTab('stackup')" class="tab-button px-4 py-2 font-mono text-sm text-zinc-300 whitespace-nowrap">
+                            Stackup
+                        </button>
+                    </div>
+                    
+                    <!-- Impedance Tab -->
+                    <div id="impedance-tab" class="tab-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Microstrip Section -->
+                            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 hover:border-amber-500/50 transition-all duration-300">
+                                <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">Microstrip (Outer Layer)</h2>
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Trace Width (mils)</label>
+                                        <input type="number" id="micro_width" value="10" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Copper Thickness (mils)</label>
+                                        <input type="number" id="micro_thickness" value="1.4" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Dielectric Height (mils)</label>
+                                        <input type="number" id="micro_height" value="4.7" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Dielectric Constant (Er)</label>
+                                        <input type="number" id="micro_er" value="4.0" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <canvas id="microstrip-diagram" width="280" height="150" class="w-full border border-zinc-700 rounded-lg bg-zinc-800 mt-4"></canvas>
+                                    <div id="micro-result" class="bg-zinc-800 border border-zinc-700 rounded-lg p-4 mt-4">
+                                        <p class="text-zinc-400 text-xs font-mono mb-2">Calculated Impedance</p>
+                                        <p class="font-mono font-bold text-2xl text-amber-500">-- Ω</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Stripline Section -->
+                            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 hover:border-amber-500/50 transition-all duration-300">
+                                <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">Stripline (Inner Layer)</h2>
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Trace Width (mils)</label>
+                                        <input type="number" id="strip_width" value="10" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Copper Thickness (mils)</label>
+                                        <input type="number" id="strip_thickness" value="1.4" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Height Above (mils)</label>
+                                        <input type="number" id="strip_height_above" value="4.7" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Height Below (mils)</label>
+                                        <input type="number" id="strip_height_below" value="4.7" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Dielectric Constant (Er)</label>
+                                        <input type="number" id="strip_er" value="4.0" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <canvas id="stripline-diagram" width="280" height="150" class="w-full border border-zinc-700 rounded-lg bg-zinc-800 mt-4"></canvas>
+                                    <div id="strip-result" class="bg-zinc-800 border border-zinc-700 rounded-lg p-4 mt-4">
+                                        <p class="text-zinc-400 text-xs font-mono mb-2">Calculated Impedance</p>
+                                        <p class="font-mono font-bold text-2xl text-amber-500">-- Ω</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Coplanar Waveguide Section -->
+                            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 hover:border-amber-500/50 transition-all duration-300 md:col-span-2">
+                                <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">Coplanar Waveguide (CPW)</h2>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Trace Width (mils)</label>
+                                        <input type="number" id="cpw_width" value="10" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Gap (mils)</label>
+                                        <input type="number" id="cpw_gap" value="5" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Dielectric Height (mils)</label>
+                                        <input type="number" id="cpw_height" value="4.7" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Dielectric Constant (Er)</label>
+                                        <input type="number" id="cpw_er" value="4.0" step="0.1" oninput="calculateImpedance()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                </div>
+                                <canvas id="cpw-diagram" width="560" height="100" class="w-full border border-zinc-700 rounded-lg bg-zinc-800 mt-4"></canvas>
+                                <div id="cpw-result" class="bg-zinc-800 border border-zinc-700 rounded-lg p-4 mt-4">
+                                    <p class="text-zinc-400 text-xs font-mono mb-2">Calculated Impedance</p>
+                                    <p class="font-mono font-bold text-2xl text-amber-500">-- Ω</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Impedance Presets -->
+                            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 md:col-span-2">
+                                <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">Quick Presets</h2>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                                    <button onclick="loadPreset(50)" class="bg-zinc-700 hover:bg-zinc-600 text-zinc-300 text-xs font-mono px-3 py-2 rounded-lg transition-colors">50Ω Single</button>
+                                    <button onclick="loadPreset(75)" class="bg-zinc-700 hover:bg-zinc-600 text-zinc-300 text-xs font-mono px-3 py-2 rounded-lg transition-colors">75Ω Video</button>
+                                    <button onclick="loadPreset(90)" class="bg-zinc-700 hover:bg-zinc-600 text-zinc-300 text-xs font-mono px-3 py-2 rounded-lg transition-colors">90Ω Diff</button>
+                                    <button onclick="loadPreset(100)" class="bg-zinc-700 hover:bg-zinc-600 text-zinc-300 text-xs font-mono px-3 py-2 rounded-lg transition-colors">100Ω Diff</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Current Capacity Tab -->
+                    <div id="current-tab" class="tab-content hidden">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <!-- IPC-2221 Calculator -->
+                            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 hover:border-amber-500/50 transition-all duration-300">
+                                <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">IPC-2221 Current Rating</h2>
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Current (A)</label>
+                                        <input type="number" id="current_amps" value="2.0" step="0.1" min="0.1" oninput="calculateCurrentCapacity()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Temp Rise (°C)</label>
+                                        <input type="number" id="temp_rise" value="10" step="1" min="1" max="50" oninput="calculateCurrentCapacity()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Copper Weight (oz)</label>
+                                        <select id="copper_weight" onchange="calculateCurrentCapacity()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                                            <option value="0.5">0.5 oz (17 µm)</option>
+                                            <option value="1" selected>1 oz (35 µm)</option>
+                                            <option value="2">2 oz (70 µm)</option>
+                                            <option value="3">3 oz (105 µm)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Layer Type</label>
+                                        <select id="layer_type" onchange="calculateCurrentCapacity()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                                            <option value="external">External</option>
+                                            <option value="internal">Internal</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Trace Length (inches)</label>
+                                        <input type="number" id="trace_length" value="1" step="0.1" min="0.1" oninput="calculateCurrentCapacity()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Results -->
+                            <div class="space-y-4">
+                                <div id="current-result" class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 card-result">
+                                    <p class="text-zinc-400 text-xs font-mono mb-2">Minimum Trace Width</p>
+                                    <p class="font-mono font-bold text-3xl text-amber-500 mb-2" id="min-width">-- mils</p>
+                                    <p class="text-zinc-400 text-xs font-mono mb-4">for <span id="curr-display">2.0</span>A at <span id="temp-display">10</span>°C rise</p>
+                                    <div class="space-y-2 pt-4 border-t border-zinc-700">
+                                        <div class="flex justify-between">
+                                            <span class="text-zinc-400 text-xs font-mono">Voltage Drop:</span>
+                                            <span class="font-mono font-bold text-amber-500" id="voltage-drop">-- mV</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-zinc-400 text-xs font-mono">Power Dissipation:</span>
+                                            <span class="font-mono font-bold text-amber-500" id="power-dissip">-- mW</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-zinc-400 text-xs font-mono">Resistance:</span>
+                                            <span class="font-mono font-bold text-amber-500" id="resistance">-- mΩ</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5">
+                                    <h3 class="font-mono font-bold text-amber-500 text-sm mb-3">Trace Profile</h3>
+                                    <canvas id="trace-diagram" width="280" height="150" class="w-full border border-zinc-700 rounded-lg bg-zinc-800"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Via Relief Tab -->
+                    <div id="vias-tab" class="tab-content hidden">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <!-- Via Calculator -->
+                            <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 hover:border-amber-500/50 transition-all duration-300">
+                                <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">Via Calculator</h2>
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Drill Size (mils)</label>
+                                        <input type="number" id="via_drill" value="12" step="0.5" min="5" oninput="calculateVias()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Plating Thickness (µm)</label>
+                                        <input type="number" id="via_plating" value="25" step="1" min="1" oninput="calculateVias()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">Number of Vias</label>
+                                        <input type="number" id="num_vias" value="4" step="1" min="1" max="100" oninput="calculateVias()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-zinc-400 text-xs font-mono mb-2">PCB Height (mils)</label>
+                                        <input type="number" id="pcb_height" value="62" step="1" min="10" oninput="calculateVias()" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Via Results -->
+                            <div class="space-y-4">
+                                <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 card-result">
+                                    <p class="text-zinc-400 text-xs font-mono mb-2">Single Via Current Capacity</p>
+                                    <p class="font-mono font-bold text-2xl text-amber-500 mb-2" id="single-via-current">-- A</p>
+                                    <div class="space-y-2 pt-4 border-t border-zinc-700">
+                                        <div class="flex justify-between">
+                                            <span class="text-zinc-400 text-xs font-mono">Total (Array):</span>
+                                            <span class="font-mono font-bold text-amber-500" id="total-via-current">-- A</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-zinc-400 text-xs font-mono">Thermal Resistance:</span>
+                                            <span class="font-mono font-bold text-amber-500" id="via-thermal">-- °C/W</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-zinc-400 text-xs font-mono">Via Aspect Ratio:</span>
+                                            <span class="font-mono font-bold text-amber-500" id="via-aspect">-- :1</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5">
+                                    <h3 class="font-mono font-bold text-amber-500 text-sm mb-3">Via Pattern Preview</h3>
+                                    <canvas id="via-pattern" width="280" height="180" class="w-full border border-zinc-700 rounded-lg bg-zinc-800"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Stackup Tab -->
+                    <div id="stackup-tab" class="tab-content hidden">
+                        <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 hover:border-amber-500/50 transition-all duration-300">
+                            <h2 class="font-mono font-bold text-amber-500 mb-4 text-sm">PCB Stackup Presets</h2>
+                            <div class="space-y-4">
+                                <button onclick="loadStackup(2)" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-4 hover:border-amber-500/50 text-left transition-all">
+                                    <p class="font-mono font-bold text-amber-500 text-sm">2-Layer Standard</p>
+                                    <p class="text-zinc-400 text-xs font-mono mt-1">0.062" FR4, 1oz copper, 0.5oz bottom</p>
+                                </button>
+                                <button onclick="loadStackup(4)" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-4 hover:border-amber-500/50 text-left transition-all">
+                                    <p class="font-mono font-bold text-amber-500 text-sm">4-Layer Signal+Power</p>
+                                    <p class="text-zinc-400 text-xs font-mono mt-1">L1: Signal, L2: GND, L3: PWR, L4: Signal | 1oz</p>
+                                </button>
+                                <button onclick="loadStackup(6)" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-4 hover:border-amber-500/50 text-left transition-all">
+                                    <p class="font-mono font-bold text-amber-500 text-sm">6-Layer High Density</p>
+                                    <p class="text-zinc-400 text-xs font-mono mt-1">L1: Signal, L2: GND, L3: Signal, L4: PWR, L5: GND, L6: Signal</p>
+                                </button>
+                            </div>
+                            
+                            <div id="stackup-display" class="mt-6 space-y-2">
+                                <h3 class="font-mono font-bold text-amber-500 text-sm">Layer Stack (Top to Bottom)</h3>
+                                <div id="stackup-list" class="space-y-1"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Sidebar -->
+                <aside class="lg:col-span-1">
+                    <!-- Unit Converter -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 hover:border-amber-500/50 transition-all duration-300 mb-6">
+                        <h3 class="font-mono font-bold text-amber-500 text-sm mb-4">Unit Converter</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Mils to MM</label>
+                                <input type="number" id="mils-input" placeholder="Input mils" oninput="convertUnits('mils')" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                <p class="text-amber-500 font-mono text-sm mt-2 font-bold" id="mils-result">-- mm</p>
+                            </div>
+                            <div class="border-t border-zinc-700 pt-4">
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">MM to Mils</label>
+                                <input type="number" id="mm-input" placeholder="Input mm" oninput="convertUnits('mm')" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                <p class="text-amber-500 font-mono text-sm mt-2 font-bold" id="mm-result">-- mils</p>
+                            </div>
+                            <div class="border-t border-zinc-700 pt-4">
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Inches to MM</label>
+                                <input type="number" id="inch-input" placeholder="Input inches" oninput="convertUnits('inch')" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                <p class="text-amber-500 font-mono text-sm mt-2 font-bold" id="inch-result">-- mm</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Copper Weight -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 hover:border-amber-500/50 transition-all duration-300 mb-6">
+                        <h3 class="font-mono font-bold text-amber-500 text-sm mb-4">Copper Weight Converter</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">Ounces to µm</label>
+                                <input type="number" id="oz-input" placeholder="Input oz" step="0.1" oninput="convertCopper('oz')" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                <p class="text-amber-500 font-mono text-sm mt-2 font-bold" id="oz-result">-- µm</p>
+                            </div>
+                            <div class="border-t border-zinc-700 pt-4">
+                                <label class="block text-zinc-400 text-xs font-mono mb-2">µm to Ounces</label>
+                                <input type="number" id="um-input" placeholder="Input µm" step="0.1" oninput="convertCopper('um')" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none">
+                                <p class="text-amber-500 font-mono text-sm mt-2 font-bold" id="um-result">-- oz</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Export -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5 hover:border-amber-500/50 transition-all duration-300 mb-6">
+                        <h3 class="font-mono font-bold text-amber-500 text-sm mb-4">Export Results</h3>
+                        <button onclick="exportResults('text')" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg transition-colors mb-2">
+                            Export TXT
+                        </button>
+                        <button onclick="exportResults('json')" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg transition-colors">
+                            Export JSON
+                        </button>
+                    </div>
+                    
+                    <!-- Info -->
+                    <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-5">
+                        <h3 class="font-mono font-bold text-amber-500 text-sm mb-3">Standards</h3>
+                        <ul class="space-y-2 text-xs text-zinc-400 font-mono">
+                            <li>• IPC-2141: Impedance</li>
+                            <li>• IPC-2221: Current Capacity</li>
+                            <li>• IPC-2152: Heavy Copper</li>
+                            <li>• JEDEC: Via Relief</li>
+                        </ul>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center z-50" onclick="if(event.target === this) toggleSettings()">
+        <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-8 max-w-md w-full mx-4">
+            <h2 class="font-mono font-bold text-amber-500 text-lg mb-6">Settings</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="dark-mode" checked class="w-4 h-4 rounded border-zinc-700 bg-zinc-800 text-amber-500 focus:ring-amber-500">
+                        <span class="ml-3 text-zinc-300 font-mono text-sm">Dark Mode</span>
+                    </label>
+                </div>
+                <div>
+                    <label class="block text-zinc-400 text-xs font-mono mb-2">Default Unit</label>
+                    <select id="default-unit" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 font-mono text-sm text-zinc-100 focus:border-amber-500 focus:outline-none">
+                        <option value="mils">Mils</option>
+                        <option value="mm">Millimeters</option>
+                        <option value="inches">Inches</option>
+                    </select>
+                </div>
+                <div class="border-t border-zinc-700 pt-4 mt-6">
+                    <button onclick="toggleSettings()" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-900 font-mono font-bold px-4 py-2.5 rounded-lg transition-colors">
+                        Close Settings
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Global state
+        let currentTab = 'impedance';
+        const resultsHistory = [];
+
+        // IPC-2141: Microstrip Impedance Calculator
+        function calculateMicrostripImpedance(W, t, H, Er) {
+            // W: trace width, t: copper thickness, H: dielectric height, Er: dielectric constant
+            // All in mils, returns impedance in ohms
+            const mm_W = W * 0.0254; // convert to mm
+            const mm_t = t * 0.0254;
+            const mm_H = H * 0.0254;
+            
+            const Er_eff = (Er + 1) / 2 + (Er - 1) / 2 * (1 / Math.sqrt(1 + 12 * mm_H / mm_W));
+            
+            // IPC-2141 formula for microstrip
+            const Zo = 87 / Math.sqrt(Er_eff) * Math.log(5.98 * mm_H / (0.8 * mm_W + mm_t));
+            
+            return Zo;
+        }
+
+        // IPC-2141: Stripline Impedance Calculator
+        function calculateStriplineImpedance(W, t, Ha, Hb, Er) {
+            // W: trace width, t: copper thickness, Ha: height above, Hb: height below, Er: dielectric constant
+            const mm_W = W * 0.0254;
+            const mm_t = t * 0.0254;
+            const mm_H = (Ha + Hb) * 0.0254;
+            
+            // Stripline formula
+            const Zo = 60 / Math.sqrt(Er) * Math.log(3.73 * mm_H / (mm_W + 2 * mm_t));
+            
+            return Zo;
+        }
+
+        // CPW Impedance Calculator
+        function calculateCPWImpedance(W, G, H, Er) {
+            // W: trace width, G: gap, H: dielectric height, Er: dielectric constant
+            const K1 = W / (W + 2 * G);
+            const K = Math.sqrt(K1);
+            const Kp = Math.sqrt(1 - K1 * K1);
+            
+            const ellipticK = 0.5 * Math.PI / Math.log(2 * (1 + K) / (1 - K) + 0.00001);
+            const ellipticKp = Math.PI / 2 / ellipticK;
+            
+            const Zo = 30 * Math.PI / Math.sqrt(Er) / (ellipticK / ellipticKp + Math.log(4 * Math.PI * (W + 2 * G) / H) / Math.PI);
+            
+            return Zo;
+        }
+
+        // IPC-2221: Current Capacity Calculator
+        function calculateTraceWidth(I, dT, copperOz, layerType) {
+            // I: current in amps, dT: temp rise in °C, copperOz: copper weight
+            // Based on IPC-2221 tables
+            
+            // IPC-2221 coefficients (simplified formula)
+            let A, b;
+            
+            if (layerType === 'external') {
+                if (dT <= 10) {
+                    A = 0.024; b = 0.44;
+                } else if (dT <= 20) {
+                    A = 0.034; b = 0.44;
+                } else {
+                    A = 0.0382; b = 0.44;
+                }
+            } else {
+                if (dT <= 10) {
+                    A = 0.011; b = 0.52;
+                } else if (dT <= 20) {
+                    A = 0.015; b = 0.52;
+                } else {
+                    A = 0.018; b = 0.52;
+                }
+            }
+            
+            // Apply copper weight correction
+            const copperMultiplier = Math.pow(copperOz, 1 / 0.44);
+            
+            // W = (I / (A * copperMultiplier)) ^ (1/b)
+            const width = Math.pow(I / (A * copperMultiplier), 1 / b);
+            
+            return Math.max(width, 0.001); // minimum 0.001 inches
+        }
+
+        // Resistance and power dissipation
+        function calculateTraceResistance(width, length, thickness, temp = 25) {
+            // width and length in mils, thickness in oz
+            // Returns resistance in milliohms
+            
+            // Copper resistivity at 20°C: 58.9 S/m = 16.78 nΩ·m
+            // Copper thickness: 1 oz = 35 micrometers
+            
+            const thicknessMils = thickness * 0.0014 * 1000; // 1 oz = 35 µm = 1.378 mils
+            const area = (width / 1000) * (thickness * 35 / 1000); // area in mm²
+            
+            // Resistivity increases with temperature ~0.4% per °C
+            const rhoRef = 0.01678; // nΩ·m at 20°C
+            const rho = rhoRef * (1 + 0.0039 * (temp - 20));
+            
+            const lengthMM = length / 1000 * 25.4; // convert mils to mm
+            const R = rho * lengthMM / (width / 1000 * thickness * 35); // resistance in nΩ, convert to mΩ
+            
+            return R / 1000000; // return in mΩ
+        }
+
+        // Via current capacity
+        function calculateViaCurrent(drillMils, platingMicroM, numVias) {
+            // Based on IPC-2152 and empirical data
+            // Current per via in amps
+            
+            const drillArea = Math.PI * Math.pow(drillMils / 2, 2); // mils²
+            const platingFraction = platingMicroM / 25; // effective thickness ratio
+            
+            // Empirical formula: ~0.5-1.5 A per mil of diameter per 25µm plating
+            const currentPerVia = drillMils * 0.4 * (1 + platingFraction * 0.5);
+            
+            return currentPerVia * numVias;
+        }
+
+        function calculateImpedance() {
+            // Microstrip
+            const microW = parseFloat(document.getElementById('micro_width').value) || 10;
+            const microT = parseFloat(document.getElementById('micro_thickness').value) || 1.4;
+            const microH = parseFloat(document.getElementById('micro_height').value) || 4.7;
+            const microEr = parseFloat(document.getElementById('micro_er').value) || 4.0;
+            
+            const microZ = calculateMicrostripImpedance(microW, microT, microH, microEr);
+            document.getElementById('micro-result').innerHTML = `
+                <p class="text-zinc-400 text-xs font-mono mb-2">Calculated Impedance</p>
+                <p class="font-mono font-bold text-2xl text-amber-500">${microZ.toFixed(2)} Ω</p>
+                <p class="text-zinc-400 text-xs font-mono mt-2">${getStatusBadge(microZ, 50)}</p>
+            `;
+            drawMicrostripDiagram(microW, microT, microH);
+            
+            // Stripline
+            const stripW = parseFloat(document.getElementById('strip_width').value) || 10;
+            const stripT = parseFloat(document.getElementById('strip_thickness').value) || 1.4;
+            const stripHa = parseFloat(document.getElementById('strip_height_above').value) || 4.7;
+            const stripHb = parseFloat(document.getElementById('strip_height_below').value) || 4.7;
+            const stripEr = parseFloat(document.getElementById('strip_er').value) || 4.0;
+            
+            const stripZ = calculateStriplineImpedance(stripW, stripT, stripHa, stripHb, stripEr);
+            document.getElementById('strip-result').innerHTML = `
+                <p class="text-zinc-400 text-xs font-mono mb-2">Calculated Impedance</p>
+                <p class="font-mono font-bold text-2xl text-amber-500">${stripZ.toFixed(2)} Ω</p>
+                <p class="text-zinc-400 text-xs font-mono mt-2">${getStatusBadge(stripZ, 50)}</p>
+            `;
+            drawStriplineDiagram(stripW, stripT, stripHa, stripHb);
+            
+            // CPW
+            const cpwW = parseFloat(document.getElementById('cpw_width').value) || 10;
+            const cpwG = parseFloat(document.getElementById('cpw_gap').value) || 5;
+            const cpwH = parseFloat(document.getElementById('cpw_height').value) || 4.7;
+            const cpwEr = parseFloat(document.getElementById('cpw_er').value) || 4.0;
+            
+            const cpwZ = calculateCPWImpedance(cpwW, cpwG, cpwH, cpwEr);
+            document.getElementById('cpw-result').innerHTML = `
+                <p class="text-zinc-400 text-xs font-mono mb-2">Calculated Impedance</p>
+                <p class="font-mono font-bold text-2xl text-amber-500">${cpwZ.toFixed(2)} Ω</p>
+                <p class="text-zinc-400 text-xs font-mono mt-2">${getStatusBadge(cpwZ, 50)}</p>
+            `;
+            drawCPWDiagram(cpwW, cpwG, cpwH);
+            
+            // Store result
+            resultsHistory.push({
+                type: 'impedance',
+                microstrip: microZ,
+                stripline: stripZ,
+                cpw: cpwZ,
+                timestamp: new Date()
+            });
+        }
+
+        function calculateCurrentCapacity() {
+            const current = parseFloat(document.getElementById('current_amps').value) || 2;
+            const tempRise = parseFloat(document.getElementById('temp_rise').value) || 10;
+            const copperOz = parseFloat(document.getElementById('copper_weight').value) || 1;
+            const layerType = document.getElementById('layer_type').value;
+            const traceLength = parseFloat(document.getElementById('trace_length').value) || 1;
+            
+            const minWidth = calculateTraceWidth(current, tempRise, copperOz, layerType);
+            const minWidthMils = minWidth * 1000; // convert to mils
+            
+            // Calculate resistance
+            const resistance = calculateTraceResistance(minWidthMils, traceLength * 1000, copperOz);
+            
+            // Calculate voltage drop and power
+            const voltageDrop = (current * resistance / 1000) * 1000; // in mV
+            const powerDissip = current * current * (resistance / 1000); // in W, convert to mW
+            
+            const status = minWidthMils > 100 ? 'warning' : minWidthMils > 200 ? 'danger' : 'good';
+            
+            document.getElementById('current-result').className = `bg-zinc-900 border border-zinc-700 rounded-lg p-5 card-result ${status}`;
+            document.getElementById('min-width').textContent = minWidthMils.toFixed(2) + ' mils';
+            document.getElementById('curr-display').textContent = current.toFixed(1);
+            document.getElementById('temp-display').textContent = tempRise.toFixed(0);
+            document.getElementById('voltage-drop').textContent = voltageDrop.toFixed(2) + ' mV';
+            document.getElementById('power-dissip').textContent = (powerDissip * 1000).toFixed(2) + ' mW';
+            document.getElementById('resistance').textContent = resistance.toFixed(3) + ' mΩ';
+            
+            drawTraceDiagram(minWidthMils, traceLength * 1000);
+            
+            resultsHistory.push({
+                type: 'current',
+                current: current,
+                minWidth: minWidthMils,
+                tempRise: tempRise,
+                timestamp: new Date()
+            });
+        }
+
+        function calculateVias() {
+            const drillSize = parseFloat(document.getElementById('via_drill').value) || 12;
+            const plating = parseFloat(document.getElementById('via_plating').value) || 25;
+            const numVias = parseInt(document.getElementById('num_vias').value) || 4;
+            const pcbHeight = parseFloat(document.getElementById('pcb_height').value) || 62;
+            
+            const singleViaCurrent = calculateViaCurrent(drillSize, plating, 1);
+            const totalViaCurrent = singleViaCurrent * numVias;
+            
+            // Thermal resistance (simplified)
+            const viaArea = Math.PI * Math.pow(drillSize / 2 / 1000, 2); // convert to inches
+            const thermalResistance = 0.1 / (numVias * viaArea); // °C/W
+            
+            const aspectRatio = (pcbHeight / drillSize).toFixed(2);
+            
+            const status = aspectRatio > 10 ? 'warning' : 'good';
+            
+            document.getElementById('single-via-current').textContent = singleViaCurrent.toFixed(2) + ' A';
+            document.getElementById('total-via-current').textContent = totalViaCurrent.toFixed(2) + ' A';
+            document.getElementById('via-thermal').textContent = thermalResistance.toFixed(3) + ' °C/W';
+            document.getElementById('via-aspect').textContent = aspectRatio + ':1';
+            
+            drawViaPattern(numVias);
+            
+            resultsHistory.push({
+                type: 'via',
+                drillSize: drillSize,
+                numVias: numVias,
+                totalCurrent: totalViaCurrent,
+                timestamp: new Date()
+            });
+        }
+
+        // Drawing functions
+        function drawMicrostripDiagram(W, t, H) {
+            const canvas = document.getElementById('microstrip-diagram');
+            const ctx = canvas.getContext('2d');
+            const scale = 0.8;
+            
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const offsetY = 60;
+            const offsetX = 40;
+            
+            // Ground plane
+            ctx.fillStyle = '#52525b';
+            ctx.fillRect(offsetX, offsetY + H * scale + t * scale, 200, 20);
+            
+            // Dielectric
+            ctx.fillStyle = '#3f3f46';
+            ctx.fillRect(offsetX, offsetY, 200, H * scale);
+            
+            // Trace
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(offsetX + 50, offsetY - t * scale, W * scale, t * scale);
+            
+            // Labels
+            ctx.fillStyle = '#a1a1aa';
+            ctx.font = '11px JetBrains Mono';
+            ctx.fillText(`W=${W.toFixed(1)}`, offsetX + 50, offsetY - 10);
+            ctx.fillText(`H=${H.toFixed(1)}`, offsetX + 10, offsetY + H * scale / 2);
+        }
+
+        function drawStriplineDiagram(W, t, Ha, Hb) {
+            const canvas = document.getElementById('stripline-diagram');
+            const ctx = canvas.getContext('2d');
+            const scale = 0.6;
+            
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const centerY = 75;
+            
+            // Top ground
+            ctx.fillStyle = '#52525b';
+            ctx.fillRect(40, centerY - Ha * scale, 200, 15);
+            
+            // Dielectric above
+            ctx.fillStyle = '#3f3f46';
+            ctx.fillRect(40, centerY - Ha * scale - 15, 200, Ha * scale);
+            
+            // Trace
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(40 + 50, centerY - t * scale / 2, W * scale, t * scale);
+            
+            // Dielectric below
+            ctx.fillStyle = '#3f3f46';
+            ctx.fillRect(40, centerY + t * scale / 2, 200, Hb * scale);
+            
+            // Bottom ground
+            ctx.fillStyle = '#52525b';
+            ctx.fillRect(40, centerY + t * scale / 2 + Hb * scale, 200, 15);
+        }
+
+        function drawCPWDiagram(W, G, H) {
+            const canvas = document.getElementById('cpw-diagram');
+            const ctx = canvas.getContext('2d');
+            const scale = 0.6;
+            
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const offsetY = 40;
+            const centerX = 280;
+            
+            // Ground planes
+            ctx.fillStyle = '#52525b';
+            ctx.fillRect(40, offsetY, 100, 20);
+            ctx.fillRect(centerX - W * scale / 2 - G * scale - 100, offsetY, 100, 20);
+            ctx.fillRect(centerX + W * scale / 2 + G * scale + 40, offsetY, 100, 20);
+            
+            // Dielectric
+            ctx.fillStyle = '#3f3f46';
+            ctx.fillRect(40, offsetY + 20, 480, H * scale);
+            
+            // Signal trace
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(centerX - W * scale / 2, offsetY + 20, W * scale, 20);
+            
+            // Labels
+            ctx.fillStyle = '#a1a1aa';
+            ctx.font = '11px JetBrains Mono';
+            ctx.fillText(`W=${W.toFixed(1)}`, centerX - W * scale / 2, offsetY);
+            ctx.fillText(`G=${G.toFixed(1)}`, centerX + W * scale / 2 + 10, offsetY);
+        }
+
+        function drawTraceDiagram(width, length) {
+            const canvas = document.getElementById('trace-diagram');
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const offsetX = 40;
+            const offsetY = 75;
+            const traceHeight = Math.max(width / 10, 8);
+            
+            // Trace
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(offsetX, offsetY - traceHeight / 2, 200, traceHeight);
+            
+            // Label
+            ctx.fillStyle = '#a1a1aa';
+            ctx.font = '11px JetBrains Mono';
+            ctx.fillText(`${width.toFixed(2)} mils wide`, offsetX, offsetY - 20);
+            ctx.fillText(`${(length / 1000).toFixed(1)}" long`, offsetX, offsetY + 40);
+        }
+
+        function drawViaPattern(numVias) {
+            const canvas = document.getElementById('via-pattern');
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const startX = 60;
+            const startY = 50;
+            const spacing = 40;
+            const viaRadius = 6;
+            
+            // Calculate grid
+            const cols = Math.ceil(Math.sqrt(numVias));
+            const rows = Math.ceil(numVias / cols);
+            
+            let viaCount = 0;
+            for (let i = 0; i < rows && viaCount < numVias; i++) {
+                for (let j = 0; j < cols && viaCount < numVias; j++) {
+                    const x = startX + j * spacing;
+                    const y = startY + i * spacing;
+                    
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.arc(x, y, viaRadius, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    viaCount++;
+                }
+            }
+            
+            // Label
+            ctx.fillStyle = '#a1a1aa';
+            ctx.font = '11px JetBrains Mono';
+            ctx.fillText(`${numVias} vias`, 20, 20);
+        }
+
+        // Tab switching
+        function switchTab(tabName) {
+            // Hide all tabs
+            const tabs = document.querySelectorAll('.tab-content');
+            tabs.forEach(tab => tab.classList.add('hidden'));
+            
+            // Show selected tab
+            document.getElementById(tabName + '-tab').classList.remove('hidden');
+            
+            // Update button styles
+            const buttons = document.querySelectorAll('.tab-button');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            currentTab = tabName;
+            
+            // Trigger calculations
+            if (tabName === 'impedance') {
+                setTimeout(() => calculateImpedance(), 100);
+            } else if (tabName === 'current') {
+                setTimeout(() => calculateCurrentCapacity(), 100);
+            } else if (tabName === 'vias') {
+                setTimeout(() => calculateVias(), 100);
+            }
+        }
+
+        function loadPreset(impedance) {
+            // Load preset impedance values
+            if (impedance === 50) {
+                document.getElementById('micro_width').value = '4.5';
+                document.getElementById('micro_height').value = '4.7';
+            } else if (impedance === 75) {
+                document.getElementById('micro_width').value = '2.8';
+                document.getElementById('micro_height').value = '4.7';
+            } else if (impedance === 90) {
+                document.getElementById('strip_width').value = '3.0';
+                document.getElementById('strip_height_above').value = '4.7';
+                document.getElementById('strip_height_below').value = '4.7';
+            } else if (impedance === 100) {
+                document.getElementById('strip_width').value = '2.5';
+                document.getElementById('strip_height_above').value = '4.7';
+                document.getElementById('strip_height_below').value = '4.7';
+            }
+            calculateImpedance();
+        }
+
+        function loadStackup(layers) {
+            const stackups = {
+                2: [
+                    'L1: Top Signal (1 oz)',
+                    'L2: Bottom Signal (0.5 oz)',
+                    'Dielectric: 0.062" FR4 (Er=4.0)'
+                ],
+                4: [
+                    'L1: Top Signal (1 oz)',
+                    'L2: Ground Plane (1 oz)',
+                    'L3: Power Plane (1 oz)',
+                    'L4: Bottom Signal (1 oz)',
+                    'Dielectric: 0.031" x 2 layers'
+                ],
+                6: [
+                    'L1: Top Signal (1 oz)',
+                    'L2: Ground Plane (1 oz)',
+                    'L3: Signal (1 oz)',
+                    'L4: Power Plane (1 oz)',
+                    'L5: Ground Plane (1 oz)',
+                    'L6: Bottom Signal (1 oz)',
+                    'Dielectric: 0.0155" x 5 layers'
+                ]
+            };
+            
+            const list = document.getElementById('stackup-list');
+            list.innerHTML = stackups[layers].map(layer => `
+                <div class="bg-zinc-800 border border-zinc-700 rounded px-3 py-2 font-mono text-xs text-zinc-300">
+                    ${layer}
+                </div>
+            `).join('');
+        }
+
+        // Unit converters
+        function convertUnits(type) {
+            if (type === 'mils') {
+                const mils = parseFloat(document.getElementById('mils-input').value);
+                if (!isNaN(mils)) {
+                    document.getElementById('mils-result').textContent = (mils * 0.0254).toFixed(4) + ' mm';
+                }
+            } else if (type === 'mm') {
+                const mm = parseFloat(document.getElementById('mm-input').value);
+                if (!isNaN(mm)) {
+                    document.getElementById('mm-result').textContent = (mm / 0.0254).toFixed(4) + ' mils';
+                }
+            } else if (type === 'inch') {
+                const inch = parseFloat(document.getElementById('inch-input').value);
+                if (!isNaN(inch)) {
+                    document.getElementById('inch-result').textContent = (inch * 25.4).toFixed(4) + ' mm';
+                }
+            }
+        }
+
+        function convertCopper(type) {
+            if (type === 'oz') {
+                const oz = parseFloat(document.getElementById('oz-input').value);
+                if (!isNaN(oz)) {
+                    document.getElementById('oz-result').textContent = (oz * 35.0).toFixed(2) + ' µm';
+                }
+            } else if (type === 'um') {
+                const um = parseFloat(document.getElementById('um-input').value);
+                if (!isNaN(um)) {
+                    document.getElementById('um-result').textContent = (um / 35.0).toFixed(3) + ' oz';
+                }
+            }
+        }
+
+        // Status badge
+        function getStatusBadge(value, target) {
+            const tolerance = target * 0.1;
+            const diff = Math.abs(value - target);
+            
+            if (diff < tolerance / 2) {
+                return '<span class="status-badge good">GOOD</span>';
+            } else if (diff < tolerance) {
+                return '<span class="status-badge warning">WARNING</span>';
+            } else {
+                return '<span class="status-badge danger">OUT OF SPEC</span>';
+            }
+        }
+
+        // Export functions
+        function exportResults(format) {
+            const results = {
+                timestamp: new Date().toISOString(),
+                impedance: {
+                    microstrip: parseFloat(document.getElementById('micro-result').textContent) || 0,
+                    stripline: parseFloat(document.getElementById('strip-result').textContent) || 0,
+                    cpw: parseFloat(document.getElementById('cpw-result').textContent) || 0
+                },
+                current: {
+                    minWidth: document.getElementById('min-width').textContent,
+                    resistance: document.getElementById('resistance').textContent,
+                    voltageDrop: document.getElementById('voltage-drop').textContent
+                }
+            };
+            
+            if (format === 'json') {
+                const dataStr = JSON.stringify(results, null, 2);
+                downloadFile(dataStr, 'pcb-calc-results.json', 'application/json');
+            } else if (format === 'text') {
+                let text = 'PCB TRACE CALCULATOR RESULTS\n';
+                text += '=' .repeat(40) + '\n\n';
+                text += `Generated: ${results.timestamp}\n\n`;
+                text += 'IMPEDANCE CALCULATIONS\n';
+                text += '-' .repeat(40) + '\n';
+                text += `Microstrip: ${results.impedance.microstrip} Ω\n`;
+                text += `Stripline: ${results.impedance.stripline} Ω\n`;
+                text += `CPW: ${results.impedance.cpw} Ω\n\n`;
+                text += 'CURRENT CAPACITY\n';
+                text += '-' .repeat(40) + '\n';
+                text += `Min Width: ${results.current.minWidth}\n`;
+                text += `Resistance: ${results.current.resistance}\n`;
+                text += `Voltage Drop: ${results.current.voltageDrop}\n`;
+                
+                downloadFile(text, 'pcb-calc-results.txt', 'text/plain');
+            }
+        }
+
+        function downloadFile(content, filename, type) {
+            const element = document.createElement('a');
+            element.setAttribute('href', 'data:' + type + ';charset=utf-8,' + encodeURIComponent(content));
+            element.setAttribute('download', filename);
+            element.style.display = 'none';
+            document.body.appendChild(element);
+            element.click();
+            document.body.removeChild(element);
+        }
+
+        // Settings
+        function toggleSettings() {
+            document.getElementById('settings-modal').classList.toggle('hidden');
+        }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', () => {
+            calculateImpedance();
+            calculateCurrentCapacity();
+            calculateVias();
+        });
+
+        // Register service worker for PWA
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                self.addEventListener('install', event => {
+                    self.skipWaiting();
+                });
+                
+                self.addEventListener('activate', event => {
+                    self.clients.claim();
+                });
+                
+                self.addEventListener('fetch', event => {
+                    event.respondWith(fetch(event.request).catch(() => {
+                        return new Response('offline', {status: 503});
+                    }));
+                });
+            `;
+            
+            const blob = new Blob([swCode], {type: 'application/javascript'});
+            const swUrl = URL.createObjectURL(blob);
+            
+            navigator.serviceWorker.register(swUrl).catch(err => {
+                console.log('SW registration failed:', err);
+            });
+        }
+    </script>
+</body>
+</html>
